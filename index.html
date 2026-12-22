@@ -1,0 +1,401 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>I hate electronics</title>
+<style>
+:root{--bg:#12131a;--card:#1b1d27;--line:#31354a;--txt:#e8e9f0;--dim:#9a9fb5;--acc:#4f7cff;--ok:#2fbf82;--bad:#ff6b6b;--warn:#f5b942}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--txt);font-family:"Segoe UI",Tahoma,Arial,sans-serif;line-height:1.6}
+main{max-width:980px;margin:auto;padding:16px;display:grid;gap:14px}
+h1{font-size:1.3rem;margin:0}h2{font-size:1rem;margin:0 0 10px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:end}
+label{display:grid;gap:3px;font-size:.85rem;color:var(--dim)}
+select,input,button{font:inherit;background:#11131b;color:var(--txt);border:1px solid var(--line);border-radius:8px;padding:6px 12px}
+input{width:110px;direction:ltr}
+button{cursor:pointer}button.main{background:var(--acc);border-color:var(--acc)}
+.math{direction:ltr;text-align:left;font-family:Consolas,monospace;white-space:pre-wrap;background:#11131b;border-radius:8px;padding:10px;margin:6px 0}
+svg{width:100%;height:auto;direction:ltr}
+.msg{margin-top:8px}.ok{color:var(--ok)}.bad{color:var(--bad)}.warn{color:var(--warn)}
+.dim{color:var(--dim);font-size:.85rem}
+
+header{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+h1.brand{font-size:2rem;direction:ltr;color:var(--warn);letter-spacing:.5px}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+.chip{border:1px solid var(--line);border-radius:99px;padding:3px 14px;font-size:.85rem;color:var(--dim);transition:.3s}
+.chip.ok{border-color:var(--ok);background:#2fbf8233;color:var(--ok);box-shadow:0 0 14px #2fbf82aa}
+.chip.bad{border-color:var(--bad);background:#ff6b6b33;color:var(--bad);box-shadow:0 0 14px #ff6b6baa}
+#log{height:340px;overflow-y:auto;background:#11131b;border-radius:10px;padding:10px;display:flex;flex-direction:column;gap:8px}
+.b{max-width:85%;padding:7px 12px;border-radius:12px;border:1px solid var(--line);white-space:pre-wrap;overflow-wrap:anywhere;unicode-bidi:plaintext;text-align:start;align-self:flex-start;background:var(--card)}
+.b.me{align-self:flex-end;background:#24304f}
+.b.ok{color:var(--txt);border-color:var(--ok);background:#2fbf822b;box-shadow:0 0 14px #2fbf8288}
+.b.bad{color:var(--txt);border-color:var(--bad);background:#ff6b6b2b;box-shadow:0 0 14px #ff6b6b88}
+#send{display:flex;gap:8px;margin-top:10px}#msg{flex:1;width:auto;min-width:0}
+details{margin-top:10px}summary{cursor:pointer;color:var(--dim)}
+details input[type=text],details input[type=password]{width:260px;max-width:100%}
+textarea{width:100%;min-height:70px;font:inherit;background:#11131b;color:var(--txt);border:1px solid var(--line);border-radius:8px;padding:8px}
+footer{text-align:center;color:var(--dim);padding:8px}footer a{color:var(--acc)}
+</style>
+</head>
+<body>
+<main>
+<header><h1 class="brand">I hate electronics</h1><button id="lang"></button></header>
+<section class="card"><div class="row">
+ <label><span data-t="type"></span><select id="type"><option value="mesh2"></option><option value="mesh3"></option><option value="super"></option></select></label>
+ <label><span data-t="units"></span><select id="unit"><option value="a">Ω ، A</option><option value="ma">kΩ ، mA</option></select></label>
+ <button class="main" id="gen" data-t="gen"></button>
+</div></section>
+<section class="card"><p id="question"></p><svg id="svg" viewBox="0 0 720 300" role="img" aria-label="circuit"></svg></section>
+<section class="card">
+ <div class="chips" id="chips"></div>
+ <div id="log" aria-live="polite"></div>
+ <form id="send"><input id="msg" autocomplete="off" dir="auto"><button class="main" data-t="send"></button></form>
+ <div class="row" style="margin-top:10px"><button id="hint" data-t="hintBtn"></button><button id="show" data-t="showBtn"></button><button id="explain" data-t="explainBtn"></button></div>
+ <div id="solution"></div>
+ <details id="settings"><summary data-t="settings"></summary>
+  <div class="row">
+   <label>Base URL<input type="text" id="url" dir="ltr" value="https://ihatechess.deadsec069.workers.dev/gemini"></label>
+   <label>Model<input type="text" id="model" dir="ltr"></label>
+   <label>API key<input type="password" id="key" dir="ltr" autocomplete="off"></label>
+  </div>
+  <label class="row"><input type="checkbox" id="remember" style="width:auto"><span data-t="remember"></span></label>
+  <label><span data-t="promptLabel"></span><textarea id="prompt" dir="auto"></textarea></label>
+  <p class="dim" data-t="keyNote"></p>
+ </details>
+</section>
+<section class="card"><h2 data-t="editTitle"></h2><div class="row" id="params"></div>
+ <p class="dim" data-t="targetNote"></p>
+ <div class="row"><label><span id="targetLabel"></span><input id="target" type="number" step="any"></label><button id="applyTarget" data-t="calc"></button></div>
+ <div class="msg" id="editMsg"></div>
+</section>
+<footer>Author: <a href="https://github.com/deadsec0chair" target="_blank" rel="noopener">deadsec0chair</a></footer>
+</main>
+<script>
+"use strict";
+function solve(A,b){
+  const n=b.length,M=A.map((r,i)=>[...r,b[i]]);
+  for(let c=0;c<n;c++){
+    let p=c;for(let r=c+1;r<n;r++)if(Math.abs(M[r][c])>Math.abs(M[p][c]))p=r;
+    [M[c],M[p]]=[M[p],M[c]];
+    for(let r=0;r<n;r++){if(r===c)continue;const f=M[r][c]/M[c][c];for(let k=c;k<=n;k++)M[r][k]-=f*M[c][k];}
+  }
+  return M.map((r,i)=>r[n]/r[i]);
+}
+const fmt=x=>{const v=Math.round(x*1000)/1000;return String(v===0?0:v)};
+const signed=x=>(x<0?"- ":"+ ")+fmt(Math.abs(x));
+
+const TYPES={
+  mesh2:{
+    params:["V1","V2","R1","R2","R3"],
+    unknowns:["i1","i2"],
+    target:x=>x[0]-x[1],
+    system:p=>({A:[[p.R1+p.R3,-p.R3],[-p.R3,p.R2+p.R3]],b:[p.s1*p.V1,-p.s2*p.V2]}),
+    steps:p=>[
+      ["kvl1",`${signed(-p.s1*p.V1)} + ${p.R1}·i1 + ${p.R3}·(i1 - i2) = 0`],
+      ["kvl2",`${p.R3}·(i2 - i1) + ${p.R2}·i2 ${signed(p.s2*p.V2)} = 0`]]
+  },
+  mesh3:{
+    params:["V1","V2","R1","R2","R3","R4","R5"],
+    unknowns:["i1","i2","i3"],
+    target:x=>x[0]-x[1],
+    system:p=>({A:[[p.R1+p.R4,-p.R4,0],[-p.R4,p.R2+p.R4+p.R5,-p.R5],[0,-p.R5,p.R3+p.R5]],b:[p.s1*p.V1,0,-p.s2*p.V2]}),
+    steps:p=>[
+      ["kvl1",`${signed(-p.s1*p.V1)} + ${p.R1}·i1 + ${p.R4}·(i1 - i2) = 0`],
+      ["kvl2",`${p.R4}·(i2 - i1) + ${p.R2}·i2 + ${p.R5}·(i2 - i3) = 0`],
+      ["kvl3",`${p.R5}·(i3 - i2) + ${p.R3}·i3 ${signed(p.s2*p.V2)} = 0`]]
+  },
+  super:{
+    params:["V1","Is","R1","R2","R3"],
+    unknowns:["i1","i2"],
+    target:x=>x[1],
+    system:p=>({A:[[1,-1],[p.R1,p.R2+p.R3]],b:[p.Is,p.s1*p.V1]}),
+    steps:p=>[
+      ["cs",`i1 - i2 = ${p.Is}`],
+      ["sm",`${signed(-p.s1*p.V1)} + ${p.R1}·i1 + ${p.R2}·i2 + ${p.R3}·i2 = 0`]]
+  }
+};
+
+
+const pick=a=>a[Math.floor(Math.random()*a.length)];
+function solution(type,p){const s=TYPES[type].system(p);return solve(s.A,s.b);}
+function generate(type){
+  let p,x,tries=0;
+  do{
+    p={s1:1,s2:pick([1,-1])};
+    for(const k of TYPES[type].params)
+      p[k]=k[0]==="V"?pick([3,5,6,9,10,12,15,18,20,24]):k==="Is"?pick([0.5,1,1.5,2,3,4]):pick([1,2,3,4,5,6,8,9,10,12]);
+    x=solution(type,p);tries++;
+  }while(tries<3000&&x.some(v=>Math.abs(v*100-Math.round(v*100))>1e-7||Math.abs(v)<0.05));
+  return p;
+}
+
+const svg=document.getElementById("svg");
+const el=(d)=>`<path d="${d}" fill="none" stroke="#7fd8b0" stroke-width="2.5"/>`;
+const text=(x,y,t,c="#e8e9f0",a="middle")=>`<text x="${x}" y="${y}" fill="${c}" font-size="15" text-anchor="${a}" font-family="Consolas,monospace">${t}</text>`;
+const TOP=50,BOT=250;
+function rH(x1,x2,y,label){const m=(x1+x2)/2;let d=`M${x1} ${y}H${m-30}`;for(let i=0;i<6;i++)d+=`L${m-25+i*10} ${y+(i%2?10:-10)}`;d+=`L${m+30} ${y}H${x2}`;return el(d)+text(m,y-18,label,"#6fc3ff");}
+function rV(x,label){const m=(TOP+BOT)/2;let d=`M${x} ${TOP}V${m-30}`;for(let i=0;i<6;i++)d+=`L${x+(i%2?10:-10)} ${m-25+i*10}`;d+=`L${x} ${m+30}V${BOT}`;return el(d)+text(x+18,m+5,label,"#6fc3ff","start");}
+function source(x,label,sign){const m=150;return el(`M${x} ${TOP}V${m-24}M${x} ${m+24}V${BOT}`)+
+  `<circle cx="${x}" cy="${m}" r="24" fill="none" stroke="#f5b942" stroke-width="2.5"/>`+
+  text(x,m-6,sign>0?"+":"−","#f5b942")+text(x,m+17,sign>0?"−":"+","#f5b942")+text(x-32,m+5,label,"#f5b942","end");}
+function isource(x,label){const m=150;return el(`M${x} ${TOP}V${m-24}M${x} ${m+24}V${BOT}M${x} ${m-13}V${m+12}M${x-6} ${m+3}L${x} ${m+13}L${x+6} ${m+3}`)+
+  `<circle cx="${x}" cy="${m}" r="24" fill="none" stroke="#f5b942" stroke-width="2.5"/>`+text(x+32,m+5,label,"#f5b942","start");}
+const loop=(x,n)=>`<path d="M${x-22} 160A22 22 0 1 1 ${x} 172" fill="none" stroke="#b78cff" stroke-width="1.8"/><path d="M${x+9} 165L${x} 172L${x+9} 180" fill="none" stroke="#b78cff" stroke-width="1.8"/>`+text(x,155,"i"+n,"#b78cff");
+
+function draw(type,p,u){
+  const R=k=>`${k}=${p[k]}${u.r}`,V=k=>`${p[k]}V`;
+  let s="";
+  if(type==="mesh2"){
+    s=source(110,V("V1"),p.s1)+rH(110,360,TOP,R("R1"))+rV(360,R("R3"))+rH(360,610,TOP,R("R2"))+source(610,V("V2"),p.s2)+el(`M110 ${BOT}H610`)+loop(225,1)+loop(495,2);
+  }else if(type==="mesh3"){
+    s=source(75,V("V1"),p.s1)+rH(75,265,TOP,R("R1"))+rV(265,R("R4"))+rH(265,455,TOP,R("R2"))+rV(455,R("R5"))+rH(455,645,TOP,R("R3"))+source(645,V("V2"),p.s2)+el(`M75 ${BOT}H645`)+loop(170,1)+loop(375,2)+loop(560,3);
+  }else{
+    s=source(110,V("V1"),p.s1)+rH(110,360,TOP,R("R1"))+isource(360,`${p.Is}${u.i}`)+rH(360,610,TOP,R("R2"))+rV(610,R("R3"))+el(`M110 ${BOT}H610`)+loop(235,1)+loop(495,2);
+  }
+  svg.innerHTML=s;
+}
+
+
+
+const L={
+ar:{other:"English",type:"نوع المسألة",units:"الوحدات",gen:"مسألة جديدة",mesh2:"Mesh — حلقتين",mesh3:"Mesh — ثلاث حلقات",super:"Supermesh — مصدر تيار",
+send:"إرسال",hintBtn:"تلميح",showBtn:"وريني الحل",explainBtn:"اشرحلي",settings:"إعدادات الـ AI",remember:"افتكر المفتاح على الجهاز ده",promptLabel:"برومبت المذاكرة (اختياري)",
+keyNote:"المفتاح بيتبعت للعنوان اللي كتبته بس. ماتكتبوش جوه الكود وانت بترفع على GitHub.",editTitle:"عدّل الأرقام",targetNote:"أو حدد قيمة المطلوب، والكود يحسب جهد المصدر V1.",calc:"احسب V1",
+target:"المطلوب",q:(m,a)=>`باستخدام ${m} Analysis، أوجد المطلوب: ${a}. كل تيارات الحلقات مع عقارب الساعة.`,
+askMesh2:"I3 (التيار في R3 لأسفل)",askMesh3:"التيار في R4 لأسفل",askSuper:"التيار i2",
+eq:"معادلة",cur:"التيارات",req:"المطلوب",
+start:n=>`يلا نحل سوا. اكتب معادلة من المعادلات الـ${n} هنا، مثال للشكل: -5 + 2i1 + 3(i1-i2) = 0\nولو عندك سؤال اكتبه عادي.`,
+goodEq:(n,left)=>`صح ✓ المعادلة ${n}.`+(left?` فاضل ${left}.`:"\nدلوقتي حلهم واكتب التيارات، مثال: i1=2, i2=1"),
+dup:"المعادلة دي كتبتها قبل كده. هات معادلة تانية.",
+signSrc:"قريب. إشارة المصدر معكوسة.",signOther:"قريب. راجع الإشارات في المعادلة.",wrongEq:"المعادلة دي مش مظبوطة. راجع العناصر اللي في الحلقة وتيار المقاومة المشتركة.",
+goodCur:"صح ✓ كل التيارات. دلوقتي اكتب قيمة المطلوب.",someCur:(o,m)=>`${o} صح. لسه ${m}.`,badCur:w=>`غلط في: ${w}. راجع حل المعادلات.`,
+done:"صح ✓ خلصت المسألة كلها. جامد!",badReq:"قيمة المطلوب غلط.",signReq:"القيمة صح والإشارة معكوسة.",
+finished:"المسألة خلصت. اسألني عنها أو ولّد واحدة جديدة.",shown:"الحل ظاهر تحت الشات.",
+noKey:"عشان أرد على أسئلتك، حط الـ Base URL والموديل والمفتاح في إعدادات الـ AI.",thinking:"…",err:e=>`الاتصال بالـ AI فشل: ${e}`,
+bad:"قيمة غير صالحة. المقاومة لازم تكون أكبر من صفر.",set:v=>`V1 بقى ${v} V.`,rev:" بقطبية معكوسة",
+steps:{kvl1:"KVL للحلقة 1",kvl2:"KVL للحلقة 2",kvl3:"KVL للحلقة 3",cs:"معادلة مصدر التيار",sm:"KVL للـ Supermesh"},solveT:"حل المعادلات",
+hMesh2:"امشِ مع عقارب الساعة. في الحلقة 1 تيار R3 هو (i1 - i2).",hMesh3:"الحلقة الوسطى فيها مقاومتين مشتركتين: R4 و R5.",hSuper:"ماتكتبش KVL على مصدر التيار. اكتب علاقته بـ i1 و i2، وبعدين KVL على المحيط الخارجي.",
+explain:"اشرحلي فكرة المسألة دي والقانون المستخدم من غير ما تديني الناتج.",wrongAsk:"اشرحلي باختصار غلطت فين من غير ما تكتب الإجابة الصح.",reply:"Reply in Egyptian Arabic."},
+en:{other:"العربية",type:"Question type",units:"Units",gen:"New question",mesh2:"Mesh — two loops",mesh3:"Mesh — three loops",super:"Supermesh — current source",
+send:"Send",hintBtn:"Hint",showBtn:"Show solution",explainBtn:"Explain",settings:"AI settings",remember:"Remember the key on this device",promptLabel:"Study prompt (optional)",
+keyNote:"The key is sent only to the URL you enter. Never put it in the code you upload to GitHub.",editTitle:"Edit the numbers",targetNote:"Or set the required value and the code finds source V1.",calc:"Find V1",
+target:"Required",q:(m,a)=>`Using ${m} Analysis, find ${a}. All mesh currents are clockwise.`,
+askMesh2:"I3 (current down through R3)",askMesh3:"the current down through R4",askSuper:"the current i2",
+eq:"Equation",cur:"Currents",req:"Required",
+start:n=>`Let's solve it together. Type one of the ${n} equations here, in this form: -5 + 2i1 + 3(i1-i2) = 0\nYou can also just ask a question.`,
+goodEq:(n,left)=>`Correct ✓ equation ${n}.`+(left?` ${left} to go.`:"\nNow solve them and type the currents, like: i1=2, i2=1"),
+dup:"You already have this equation. Give me another one.",
+signSrc:"Close. The source sign is reversed.",signOther:"Close. Check the signs in the equation.",wrongEq:"That equation is not right. Check the elements in the loop and the current in the shared resistor.",
+goodCur:"Correct ✓ all currents. Now type the required value.",someCur:(o,m)=>`${o} correct. Still need ${m}.`,badCur:w=>`Wrong: ${w}. Check how you solved the equations.`,
+done:"Correct ✓ You finished the whole question!",badReq:"The required value is wrong.",signReq:"Right value, wrong sign.",
+finished:"This question is done. Ask me about it or make a new one.",shown:"The solution is shown below the chat.",
+noKey:"To get answers to questions, add the Base URL, model and key in AI settings.",thinking:"…",err:e=>`Could not reach the AI: ${e}`,
+bad:"Invalid value. Resistance must be above zero.",set:v=>`V1 is now ${v} V.`,rev:" with reversed polarity",
+steps:{kvl1:"KVL, loop 1",kvl2:"KVL, loop 2",kvl3:"KVL, loop 3",cs:"Current source equation",sm:"KVL, supermesh"},solveT:"Solve the equations",
+hMesh2:"Go clockwise. In loop 1 the current in R3 is (i1 - i2).",hMesh3:"The middle loop has two shared resistors: R4 and R5.",hSuper:"Do not write KVL across the current source. Relate it to i1 and i2, then apply KVL around the outside.",
+explain:"Explain the idea of this question and the law used, without giving the result.",wrongAsk:"Briefly explain what I got wrong without writing the correct answer.",reply:"Reply in English."}};
+let lang="ar";
+const T=k=>L[lang][k];
+const Cap=s=>s[0].toUpperCase()+s.slice(1);
+
+function linear(src){
+  let p=0;const s=src;
+  const add=(a,b,k=1)=>a.map((v,i)=>v+k*b[i]),isC=a=>!a[0]&&!a[1]&&!a[2],scale=(a,k)=>a.map(v=>v*k);
+  function expr(){let v=term();while(s[p]==="+"||s[p]==="-"){const op=s[p++];v=add(v,term(),op==="+"?1:-1);}return v;}
+  function term(){let v=factor();for(;;){
+    let op="*";if(s[p]==="*"||s[p]==="/")op=s[p++];else if(!(s[p]==="("||s[p]==="i"||/[0-9.]/.test(s[p]||"")))return v;
+    const w=factor();
+    if(op==="/"){if(!isC(w)||!w[3])throw 0;v=scale(v,1/w[3]);}
+    else if(isC(w))v=scale(v,w[3]);else if(isC(v))v=scale(w,v[3]);else throw 0;}}
+  function factor(){
+    if(s[p]==="-"){p++;return scale(factor(),-1);}
+    if(s[p]==="+"){p++;return factor();}
+    if(s[p]==="("){p++;const v=expr();if(s[p++]!==")")throw 0;return v;}
+    const cur=/^i([123])/.exec(s.slice(p));if(cur){p+=2;const v=[0,0,0,0];v[cur[1]-1]=1;return v;}
+    const num=/^(\d+\.?\d*|\.\d+)/.exec(s.slice(p));if(num){p+=num[0].length;return[0,0,0,Number(num[0])];}
+    throw 0;}
+  const v=expr();if(p!==s.length)throw 0;return v;
+}
+const clean=t=>t.replace(/[٠-٩]/g,d=>"٠١٢٣٤٥٦٧٨٩".indexOf(d)).replace(/٫/g,".").replace(/[−–]/g,"-").replace(/[×·]/g,"*")
+  .replace(/I/g,"i").replace(/(?<![i\d.])(\d*\.?\d+)\s*(mA|kΩ|Ω|A|V|v)(?![a-z0-9])/g,"$1").replace(/(i[123]\s*=\s*-?[\d.]+)\s*(mA|A)/g,"$1").replace(/\s+/g,"");
+function parseEq(t){const s=clean(t).split("=");if(s.length!==2)return null;
+  try{const a=linear(s[0]),b=linear(s[1]),v=a.map((x,i)=>x-b[i]);return v.slice(0,3).some(x=>x)?v:null;}catch(e){return null;}}
+
+const $=id=>document.getElementById(id);
+let type="mesh2",P,st,log=[],hist=[],round=0;
+const units=()=>$("unit").value==="a"?{r:"Ω",i:"A"}:{r:"kΩ",i:"mA"};
+const current=()=>solution(type,P);
+const askName=()=>T("ask"+Cap(type));
+const near=(a,b)=>Math.abs(a-b)<=Math.max(0.0015,Math.abs(b)*0.005);
+
+function expected(){const s=TYPES[type].system(P);return s.A.map((r,i)=>[r[0],r[1],r[2]||0,-s.b[i]]);}
+const close=(a,b)=>Math.abs(a-b)<1e-6;
+function multiple(v,e){const j=e.findIndex(x=>x),k=v[j]/e[j];return Math.abs(k)>1e-9&&e.every((x,i)=>close(v[i],k*x));}
+/* قريب = نفس القيم المطلقة بإشارات مختلفة */
+function signSlip(v,e){const j=e.findIndex(x=>x),k=Math.abs(v[j]/e[j]);if(!(k>1e-9))return null;
+  if(!e.every((x,i)=>close(Math.abs(v[i]),k*Math.abs(x))))return null;
+  const d=v.slice(0,3).every((x,i)=>close(x,v[j]/e[j]*e[i]));return d?"signSrc":"signOther";}
+
+function paint(){
+  const box=$("log");box.textContent="";
+  for(const m of log){const d=document.createElement("div");d.className="b "+(m.cls||"");d.textContent=m.text();box.append(d);}
+  box.scrollTop=box.scrollHeight;
+  const chips=st.eq.map((s,i)=>[`${T("eq")} ${i+1}`,s]).concat([[T("cur"),st.cur],[T("req"),st.req]]);
+  $("chips").innerHTML=chips.map(c=>`<span class="chip ${c[1]}">${c[0]}${c[1]==="ok"?" ✓":c[1]==="bad"?" ✗":""}</span>`).join("");
+}
+function say(text,cls){const m={text:typeof text==="function"?text:()=>text,cls};log.push(m);paint();return m;}
+
+
+function grade(raw,me){
+  const u=units(),x=current(),t=TYPES[type],exp=expected();
+  const verdict=(ok,fn)=>{me.cls="me "+(ok?"ok":"bad");say(fn,ok?"ok":"bad");hist.push({role:"user",content:raw},{role:"assistant",content:fn()});if(!ok)askAI(T("wrongAsk"),true);return true;};
+  if(st.req==="ok")return false;
+  if(st.eq.some(s=>s!=="ok")){
+    const v=parseEq(raw);if(!v)return false;
+    const slot=st.eq.findIndex(s=>s!=="ok"),hit=exp.findIndex((e,i)=>st.eq[i]!=="ok"&&multiple(v,e));
+    if(hit>=0){st.eq[hit]="ok";st.eq.forEach((s,i)=>{if(s==="bad")st.eq[i]="";});const left=st.eq.filter(s=>s!=="ok").length;return verdict(true,()=>T("goodEq")(hit+1,left));}
+    if(exp.some((e,i)=>st.eq[i]==="ok"&&multiple(v,e))){say(()=>T("dup"));return true;}
+    st.eq[slot]="bad";
+    const slip=exp.map((e,i)=>st.eq[i]!=="ok"&&signSlip(v,e)).find(Boolean);
+    return verdict(false,()=>T(slip||"wrongEq"));
+  }
+  const s=clean(raw),found=[...s.matchAll(/i([123])=(-?\d*\.?\d+)/g)].filter(m=>+m[1]<=t.unknowns.length);
+  if(st.cur!=="ok"){
+    if(!found.length)return false;
+    const wrong=found.filter(m=>!near(+m[2],x[m[1]-1]));
+    found.forEach(m=>{if(near(+m[2],x[m[1]-1]))st.got.add("i"+m[1]);else st.got.delete("i"+m[1]);});
+    if(wrong.length){st.cur="bad";return verdict(false,()=>T("badCur")(wrong.map(m=>"i"+m[1]).join("، ")));}
+    const miss=t.unknowns.filter(k=>!st.got.has(k));
+    if(miss.length){st.cur="";const have=[...st.got].join(", ");return verdict(true,()=>T("someCur")(have,miss.join(", ")));}
+    st.cur="ok";return verdict(true,()=>T("goodCur"));
+  }
+  const m=/^(?:[a-z]+[0-9o]?=)?(-?\d*\.?\d+)$/.exec(s);if(!m)return false;
+  const v=+m[1],r=t.target(x);
+  if(near(v,r)){st.req="ok";return verdict(true,()=>T("done"));}
+  st.req="bad";return verdict(false,()=>T(near(-v,r)?"signReq":"badReq"));
+}
+
+function context(){
+  const u=units(),x=current(),t=TYPES[type];
+  return [
+    "You are a patient tutor for an undergraduate circuit analysis course. "+T("reply"),
+    "The student is solving the question below. Guide one step at a time. Do not reveal results they have not reached unless they clearly ask for the full solution.",
+    "The values and solution here were computed by code. Treat them as correct and do not recompute different ones.",
+    $("prompt").value.trim(),
+    `Question type: ${type}. Units: ${u.r}, ${u.i}, V.`,
+    `Layout, left to right: ${type==="mesh2"?"V1, R1 on top, R3 shared (vertical), R2 on top, V2":type==="mesh3"?"V1, R1 top, R4 shared, R2 top, R5 shared, R3 top, V2":"V1, R1 top, current source Is shared pointing down, R2 top, R3 vertical on the right"}.`,
+    "Values: "+t.params.map(k=>`${k}=${P[k]}`).join(", ")+`; V1 positive terminal ${P.s1>0?"up":"down"}`+(type==="super"?"":`; V2 positive terminal ${P.s2>0?"up":"down"}`)+".",
+    "Equations: "+t.steps(P).map(s=>s[1]).join(" | "),
+    "Solution: "+t.unknowns.map((k,i)=>`${k}=${fmt(x[i])}`).join(", ")+`; required (${L.en["ask"+Cap(type)]}) = ${fmt(t.target(x))}.`,
+    `Progress: equations correct ${st.eq.filter(s=>s==="ok").length}/${st.eq.length}; currents ${st.cur||"pending"}; required ${st.req||"pending"}.`
+  ].filter(Boolean).join("\n");
+}
+
+function readReply(raw){
+  let d;try{d=JSON.parse(raw);}catch(e){return /^\s*</.test(raw)?"":raw.trim();}
+  const found=typeof d==="string"?d:d.choices?.[0]?.message?.content??d.candidates?.[0]?.content?.parts?.map(p=>p.text).join("")??
+    [d.response,d.text,d.reply,d.answer,d.output,d.result,d.message,d.data].find(v=>typeof v==="string");
+  if(!found)throw new Error("unknown reply format: "+raw.slice(0,200));
+  return found;
+}
+async function askAI(question,auto){
+  const url=$("url").value.trim().replace(/\/+$/,""),model=$("model").value.trim(),key=$("key").value.trim();
+
+  const own=/\/gemini$/.test(url);
+  if(!url||(!own&&!model)){if(!auto){say(()=>T("noKey"),"");$("settings").open=true;}return;}
+  const r=round;hist.push({role:"user",content:question});
+  const bubble=say(()=>T("thinking"));
+  try{
+    const headers={"Content-Type":"application/json"};if(key)headers.Authorization="Bearer "+key;
+    const messages=[{role:"system",content:context()},...hist.slice(-12)];
+    const res=await fetch(own?url:url+"/chat/completions",{method:"POST",headers,
+      body:JSON.stringify(own?{prompt:messages.map(m=>m.role+": "+m.content).join("\n\n")}:{model,messages})});
+    const raw=await res.text();
+    if(!res.ok)throw new Error("HTTP "+res.status+" "+raw.slice(0,200));
+    const out=readReply(raw);
+    if(!out)throw new Error("empty reply");
+    if(r!==round)return;
+    hist.push({role:"assistant",content:out});bubble.text=()=>out;
+  }catch(e){if(r!==round)return;const msg=e.message;bubble.text=()=>T("err")(msg);}
+  paint();
+}
+
+
+function inputs(){
+  const u=units();
+  $("params").innerHTML=TYPES[type].params.map(k=>`<label>${k} (${k[0]==="R"?u.r:k==="Is"?u.i:"V"})<input type="number" step="any" data-k="${k}" value="${P[k]}"></label>`).join("");
+}
+function texts(){
+  document.documentElement.lang=lang;document.documentElement.dir=lang==="ar"?"rtl":"ltr";
+  $("lang").textContent=T("other");
+  document.querySelectorAll("[data-t]").forEach(e=>e.textContent=T(e.dataset.t));
+  for(const o of $("type").options)o.textContent=T(o.value);
+  $("question").textContent=T("q")(type==="super"?"Supermesh":"Mesh",askName());
+  $("targetLabel").textContent=`${T("target")} (${units().i})`;
+}
+function reset(){
+  round++;hist=[];log=[];
+  const n=TYPES[type].unknowns.length;
+  st={eq:Array(n).fill(""),cur:"",req:"",got:new Set()};
+  draw(type,P,units());texts();$("target").value="";$("solution").innerHTML="";$("editMsg").textContent="";
+  say(()=>T("start")(n));
+}
+function newProblem(){type=$("type").value;P=generate(type);inputs();reset();}
+function showSolution(){
+  const x=current(),t=TYPES[type],u=units(),steps=t.steps(P);
+  const step=(n,title,body)=>`<p>${n}. ${title}</p><div class="math">${body}</div>`;
+  $("solution").innerHTML=steps.map((s,i)=>step(i+1,T("steps")[s[0]],s[1])).join("")+
+    step(steps.length+1,T("solveT"),t.unknowns.map((k,i)=>`${k} = ${fmt(x[i])} ${u.i}`).join("\n"))+
+    step(steps.length+2,T("req"),`${fmt(t.target(x))} ${u.i}`);
+}
+
+$("send").addEventListener("submit",e=>{
+  e.preventDefault();const raw=$("msg").value.trim();if(!raw)return;$("msg").value="";
+  const me=say(raw,"me");
+  if(grade(raw,me)){paint();return;}
+  askAI(raw);
+});
+$("hint").onclick=()=>say(()=>T("h"+Cap(type)));
+$("show").onclick=()=>{showSolution();say(()=>T("shown"));};
+$("explain").onclick=()=>{say(()=>T("explainBtn"),"me");askAI(T("explain"));};
+$("params").addEventListener("change",e=>{
+  const k=e.target.dataset.k,v=Number(e.target.value);
+  if(e.target.value===""||!isFinite(v)||(k[0]==="R"&&v<=0)){$("editMsg").innerHTML=`<span class="bad">${T("bad")}</span>`;e.target.value=P[k];return;}
+  if(k==="V1"||k==="V2"){const s=k==="V1"?"s1":"s2";if(v<0)P[s]*=-1;P[k]=Math.abs(v);e.target.value=P[k];}else P[k]=v;
+  reset();
+});
+$("applyTarget").onclick=()=>{
+  const want=Number($("target").value),t=TYPES[type];
+  if($("target").value===""||!isFinite(want))return;
+  const at=v=>t.target(solution(type,{...P,V1:v,s1:1}));
+  const c=at(0),m=at(1)-c,v=(want-c)/m;
+  P.s1=v<0?-1:1;P.V1=Math.round(Math.abs(v)*1000)/1000;
+  inputs();reset();
+  $("editMsg").innerHTML=`<span class="ok">${T("set")(P.V1)}${v<0?T("rev"):""}</span>`;
+};
+$("gen").onclick=newProblem;
+$("type").onchange=newProblem;
+$("unit").onchange=()=>{inputs();reset();};
+$("lang").onclick=()=>{lang=lang==="ar"?"en":"ar";texts();paint();if($("solution").innerHTML)showSolution();store();};
+
+
+function store(){
+  try{
+    const keep={lang,url:$("url").value,model:$("model").value,prompt:$("prompt").value,remember:$("remember").checked};
+    if(keep.remember)keep.key=$("key").value;
+    localStorage.setItem("ihe",JSON.stringify(keep));
+  }catch(e){}
+}
+try{
+  const s=JSON.parse(localStorage.getItem("ihe")||"{}");
+  lang=s.lang==="en"?"en":"ar";
+  for(const k of ["url","model","prompt","key"])if(s[k])$(k).value=s[k];
+  $("remember").checked=!!s.remember;
+}catch(e){}
+$("settings").addEventListener("change",store);
+newProblem();
+</script>
+</body>
+</html>
