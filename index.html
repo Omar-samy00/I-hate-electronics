@@ -183,7 +183,7 @@ footer a:hover{text-decoration:underline}
   <div class="top-actions"><span class="status-pill"><i></i> Study mode</span><button id="lang"></button></div>
 </header>
 <section class="card setup-card"><div class="section-kicker">WORKSPACE / PRACTICE SETUP</div><div class="row">
- <label><span data-t="type"></span><select id="type"><option value="mesh2"></option><option value="mesh3"></option><option value="super"></option></select></label>
+ <label><span data-t="type"></span><select id="type"></select></label>
  <label><span data-t="units"></span><select id="unit"><option value="a">Ω ، A</option><option value="ma">kΩ ، mA</option></select></label>
  <button class="main" id="gen" data-t="gen"></button>
 </div></section>
@@ -201,8 +201,8 @@ footer a:hover{text-decoration:underline}
         <div><div class="section-kicker">LAB SETTINGS</div><h2 data-t="editTitle"></h2></div>
       </div>
       <div class="row" id="params"></div>
-      <p class="dim" data-t="targetNote"></p>
-      <div class="target-controls"><label><span id="targetLabel"></span><input id="target" type="number" step="any"></label><button id="applyTarget" data-t="calc"></button></div>
+      <p class="dim" data-t="targetNote" id="targetNote"></p>
+      <div class="target-controls" id="targetBox"><label><span id="targetLabel"></span><input id="target" type="number" step="any"></label><button id="applyTarget" data-t="calc"></button></div>
       <div class="msg" id="editMsg"></div>
     </section>
   </div>
@@ -228,7 +228,7 @@ footer a:hover{text-decoration:underline}
 </main>
 <script>
 "use strict";
-// Solve the small linear system built from the mesh equations.
+// Solve a small linear system (up to 3 unknowns) built from circuit equations.
 function solve(A,b){
   const n=b.length,M=A.map((r,i)=>[...r,b[i]]);
   for(let c=0;c<n;c++){
@@ -240,130 +240,345 @@ function solve(A,b){
 }
 const fmt=x=>{const v=Math.round(x*1000)/1000;return String(v===0?0:v)};
 const signed=x=>(x<0?"- ":"+ ")+fmt(Math.abs(x));
+const pick=a=>a[Math.floor(Math.random()*a.length)];
+const R=()=>pick([1,2,3,4,5,6,8,9,10,12]);
+const Vp=()=>pick([3,5,6,9,10,12,15,18,20,24]);
+const Ip=()=>pick([0.5,1,1.5,2,3,4]);
 
-// Each exercise type keeps its own unknowns, equations, and target value.
+/* =========================================================================
+   Question types. Two modes:
+   - mode:"eq"     equation-writing exercises (mesh / supermesh / node),
+                   solved as a linear system; student types equations then
+                   unknown values, like the previous mesh-only version.
+   - mode:"fields" direct-computation exercises (Ohm's law, series/parallel,
+                   delta-star, superposition, Thevenin, source transform,
+                   max power); student types named results in any order.
+   ========================================================================= */
 const TYPES={
-  mesh2:{
-    params:["V1","V2","R1","R2","R3"],
-    unknowns:["i1","i2"],
-    target:x=>x[0]-x[1],
-    system:p=>({A:[[p.R1+p.R3,-p.R3],[-p.R3,p.R2+p.R3]],b:[p.s1*p.V1,-p.s2*p.V2]}),
-    steps:p=>[
-      ["kvl1",`${signed(-p.s1*p.V1)} + ${p.R1}·i1 + ${p.R3}·(i1 - i2) = 0`],
-      ["kvl2",`${p.R3}·(i2 - i1) + ${p.R2}·i2 ${signed(p.s2*p.V2)} = 0`]]
-  },
-  mesh3:{
-    params:["V1","V2","R1","R2","R3","R4","R5"],
-    unknowns:["i1","i2","i3"],
-    target:x=>x[0]-x[1],
-    system:p=>({A:[[p.R1+p.R4,-p.R4,0],[-p.R4,p.R2+p.R4+p.R5,-p.R5],[0,-p.R5,p.R3+p.R5]],b:[p.s1*p.V1,0,-p.s2*p.V2]}),
-    steps:p=>[
-      ["kvl1",`${signed(-p.s1*p.V1)} + ${p.R1}·i1 + ${p.R4}·(i1 - i2) = 0`],
-      ["kvl2",`${p.R4}·(i2 - i1) + ${p.R2}·i2 + ${p.R5}·(i2 - i3) = 0`],
-      ["kvl3",`${p.R5}·(i3 - i2) + ${p.R3}·i3 ${signed(p.s2*p.V2)} = 0`]]
-  },
-  super:{
-    params:["V1","Is","R1","R2","R3"],
-    unknowns:["i1","i2"],
-    target:x=>x[1],
-    system:p=>({A:[[1,-1],[p.R1,p.R2+p.R3]],b:[p.Is,p.s1*p.V1]}),
-    steps:p=>[
-      ["cs",`i1 - i2 = ${p.Is}`],
-      ["sm",`${signed(-p.s1*p.V1)} + ${p.R1}·i1 + ${p.R2}·i2 + ${p.R3}·i2 = 0`]]
-  }
+
+/* ---------------- eq-mode: mesh / supermesh / node ---------------- */
+mesh2:{
+  mode:"eq",varPrefix:"i",group:"analysis",
+  params:["V1","V2","R1","R2","R3"],
+  unknowns:["i1","i2"],
+  target:(x,p)=>x[0]-x[1],
+  system:p=>({A:[[p.R1+p.R3,-p.R3],[-p.R3,p.R2+p.R3]],b:[p.s1*p.V1,-p.s2*p.V2]}),
+  steps:p=>[
+    ["kvl1",`${signed(-p.s1*p.V1)} + ${p.R1}·i1 + ${p.R3}·(i1 - i2) = 0`],
+    ["kvl2",`${p.R3}·(i2 - i1) + ${p.R2}·i2 ${signed(p.s2*p.V2)} = 0`]],
+  gen(){const p={s1:1,s2:pick([1,-1]),V1:Vp(),V2:Vp(),R1:R(),R2:R(),R3:R()};return p;}
+},
+mesh3:{
+  mode:"eq",varPrefix:"i",group:"analysis",
+  params:["V1","V2","R1","R2","R3","R4","R5"],
+  unknowns:["i1","i2","i3"],
+  target:(x,p)=>x[0]-x[1],
+  system:p=>({A:[[p.R1+p.R4,-p.R4,0],[-p.R4,p.R2+p.R4+p.R5,-p.R5],[0,-p.R5,p.R3+p.R5]],b:[p.s1*p.V1,0,-p.s2*p.V2]}),
+  steps:p=>[
+    ["kvl1",`${signed(-p.s1*p.V1)} + ${p.R1}·i1 + ${p.R4}·(i1 - i2) = 0`],
+    ["kvl2",`${p.R4}·(i2 - i1) + ${p.R2}·i2 + ${p.R5}·(i2 - i3) = 0`],
+    ["kvl3",`${p.R5}·(i3 - i2) + ${p.R3}·i3 ${signed(p.s2*p.V2)} = 0`]],
+  gen(){return {s1:1,s2:pick([1,-1]),V1:Vp(),V2:Vp(),R1:R(),R2:R(),R3:R(),R4:R(),R5:R()};}
+},
+super:{
+  mode:"eq",varPrefix:"i",group:"analysis",
+  params:["V1","Is","R1","R2","R3"],
+  unknowns:["i1","i2"],
+  target:(x,p)=>x[1],
+  system:p=>({A:[[1,-1],[p.R1,p.R2+p.R3]],b:[p.Is,p.s1*p.V1]}),
+  steps:p=>[
+    ["cs",`i1 - i2 = ${p.Is}`],
+    ["sm",`${signed(-p.s1*p.V1)} + ${p.R1}·i1 + ${p.R2}·i2 + ${p.R3}·i2 = 0`]],
+  gen(){return {s1:1,V1:Vp(),Is:Ip(),R1:R(),R2:R(),R3:R()};}
+},
+node:{
+  mode:"eq",varPrefix:"v",group:"analysis",
+  params:["Is1","Is2","R1","R2","R3"],
+  unknowns:["v1","v2"],
+  target:(x,p)=>(x[0]-x[1])/p.R2,
+  system:p=>({A:[[1/p.R1+1/p.R2,-1/p.R2],[-1/p.R2,1/p.R2+1/p.R3]],b:[p.Is1,p.Is2]}),
+  steps:p=>[
+    ["kcl1",`${fmt(1/p.R1+1/p.R2)}·v1 - ${fmt(1/p.R2)}·v2 = ${p.Is1}`],
+    ["kcl2",`- ${fmt(1/p.R2)}·v1 + ${fmt(1/p.R2+1/p.R3)}·v2 = ${p.Is2}`]],
+  gen(){return {Is1:Ip(),Is2:Ip(),R1:R(),R2:R(),R3:R()};}
+},
+
+/* ---------------- fields-mode: direct computation ---------------- */
+ohm:{
+  mode:"fields",group:"basics",
+  params:["V1","R1"],
+  fields:[{key:"I",unit:"i"},{key:"P",unit:"w"}],
+  compute:p=>{const I=p.V1/p.R1;return{I,P:p.V1*I};},
+  steps:(p,r)=>[["ohmI",`I = V/R = ${p.V1}/${p.R1} = ${fmt(r.I)}`],["ohmP",`P = V·I = ${p.V1}·${fmt(r.I)} = ${fmt(r.P)}`]],
+  gen(){return {V1:Vp(),R1:R()};}
+},
+series:{
+  mode:"fields",group:"basics",
+  params:["V1","R1","R2","R3"],
+  fields:[{key:"Req",unit:"r"},{key:"I",unit:"i"},{key:"Vx",unit:"v"}],
+  compute:p=>{const Req=p.R1+p.R2+p.R3,I=p.V1/Req;return{Req,I,Vx:I*p.R2};},
+  steps:(p,r)=>[
+    ["reqSeries",`RT = R1+R2+R3 = ${p.R1}+${p.R2}+${p.R3} = ${fmt(r.Req)}`],
+    ["ohmI",`I = V/RT = ${p.V1}/${fmt(r.Req)} = ${fmt(r.I)}`],
+    ["vx",`Vx = I·R2 = ${fmt(r.I)}·${p.R2} = ${fmt(r.Vx)}`]],
+  gen(){return {V1:Vp(),R1:R(),R2:R(),R3:R()};}
+},
+parallel:{
+  mode:"fields",group:"basics",
+  params:["V1","R1","R2","R3"],
+  fields:[{key:"Req",unit:"r"},{key:"IT",unit:"i"},{key:"Ix",unit:"i"}],
+  compute:p=>{const Req=1/(1/p.R1+1/p.R2+1/p.R3);return{Req,IT:p.V1/Req,Ix:p.V1/p.R2};},
+  steps:(p,r)=>[
+    ["reqParallel",`1/RT = 1/R1+1/R2+1/R3  →  RT = ${fmt(r.Req)}`],
+    ["ohmI",`IT = V/RT = ${p.V1}/${fmt(r.Req)} = ${fmt(r.IT)}`],
+    ["ix",`Ix = V/R2 = ${p.V1}/${p.R2} = ${fmt(r.Ix)}`]],
+  gen(){return {V1:Vp(),R1:R(),R2:R(),R3:R()};}
+},
+deltastar:{
+  mode:"fields",group:"basics",
+  params:["Ra","Rb","Rc"],
+  fields:[{key:"R1",unit:"r"},{key:"R2",unit:"r"},{key:"R3",unit:"r"}],
+  compute:p=>{const s=p.Ra+p.Rb+p.Rc;return{R1:p.Rb*p.Rc/s,R2:p.Ra*p.Rc/s,R3:p.Ra*p.Rb/s};},
+  steps:(p,r)=>[
+    ["dsR1",`R1 = (Rb·Rc)/(Ra+Rb+Rc) = (${p.Rb}·${p.Rc})/${p.Ra+p.Rb+p.Rc} = ${fmt(r.R1)}`],
+    ["dsR2",`R2 = (Ra·Rc)/(Ra+Rb+Rc) = (${p.Ra}·${p.Rc})/${p.Ra+p.Rb+p.Rc} = ${fmt(r.R2)}`],
+    ["dsR3",`R3 = (Ra·Rb)/(Ra+Rb+Rc) = (${p.Ra}·${p.Rb})/${p.Ra+p.Rb+p.Rc} = ${fmt(r.R3)}`]],
+  gen(){return {Ra:R(),Rb:R(),Rc:R()};}
+},
+superposition:{
+  mode:"fields",group:"analysis",
+  params:["V1","Is","R1","R2","R3"]
+  /* fields, compute, steps and gen are attached right after this table:
+     R1 from V1 to node B; R2 from node B to ground; R3 from node B to the
+     current source Is (which injects into B). Find I3 through R3. */
+},
+thevenin:{
+  mode:"fields",group:"simplify",
+  params:["V1","Ra","Rb","RL"],
+  fields:[{key:"Vth",unit:"v"},{key:"Rth",unit:"r"},{key:"IL",unit:"i"}],
+  compute:p=>{const Vth=p.V1*p.Rb/(p.Ra+p.Rb),Rth=p.Ra*p.Rb/(p.Ra+p.Rb);return{Vth,Rth,IL:Vth/(Rth+p.RL)};},
+  steps:(p,r)=>[
+    ["vth",`VTH = V·Rb/(Ra+Rb) = ${p.V1}·${p.Rb}/${p.Ra+p.Rb} = ${fmt(r.Vth)}`],
+    ["rth",`RTH = (Ra·Rb)/(Ra+Rb) = (${p.Ra}·${p.Rb})/${p.Ra+p.Rb} = ${fmt(r.Rth)}`],
+    ["il",`IL = VTH/(RTH+RL) = ${fmt(r.Vth)}/(${fmt(r.Rth)}+${p.RL}) = ${fmt(r.IL)}`]],
+  gen(){return {V1:Vp(),Ra:R(),Rb:R(),RL:R()};}
+},
+maxpower:{
+  mode:"fields",group:"simplify",
+  params:["V1","Ra","Rb"],
+  fields:[{key:"RL",unit:"r"},{key:"Pmax",unit:"w"}],
+  compute:p=>{const Vth=p.V1*p.Rb/(p.Ra+p.Rb),Rth=p.Ra*p.Rb/(p.Ra+p.Rb);return{RL:Rth,Pmax:(Vth*Vth)/(4*Rth)};},
+  steps:(p,r)=>[
+    ["vth",`VTH = V·Rb/(Ra+Rb) = ${p.V1}·${p.Rb}/${p.Ra+p.Rb} = ${fmt(p.V1*p.Rb/(p.Ra+p.Rb))}`],
+    ["rth",`RTH = (Ra·Rb)/(Ra+Rb) = ${fmt(r.RL)}`],
+    ["pmax",`Pmax = VTH²/(4·RTH) = ${fmt(p.V1*p.Rb/(p.Ra+p.Rb))}²/(4·${fmt(r.RL)}) = ${fmt(r.Pmax)}`]],
+  gen(){return {V1:Vp(),Ra:R(),Rb:R()};}
+},
+sourcetrans:{
+  mode:"fields",group:"simplify",
+  params:["V1","Rs","Is","R3"],
+  fields:[{key:"I1",unit:"i"},{key:"V0",unit:"v"}],
+  compute:p=>{const I1=p.V1/p.Rs,Req=1/(1/p.Rs+1/p.R3),Itot=I1+p.s*p.Is;return{I1,V0:Itot*Req};},
+  steps:(p,r)=>[
+    ["srcI1",`I1 = V1/Rs = ${p.V1}/${p.Rs} = ${fmt(r.I1)}`],
+    ["srcV0",`V0 = (I1 ${p.s>0?"+":"-"} Is)·(Rs‖R3) = (${fmt(r.I1)} ${p.s>0?"+":"-"} ${p.Is})·${fmt(1/(1/p.Rs+1/p.R3))} = ${fmt(r.V0)}`]],
+  gen(){return {s:pick([1,-1]),V1:Vp(),Rs:R(),Is:Ip(),R3:R()};}
+}
 };
 
+TYPES.superposition.fields=[{key:"I1",unit:"i"},{key:"I2",unit:"i"},{key:"Inet",unit:"i"}];
+TYPES.superposition.compute=function(p){
+  const R23=(p.R2*p.R3)/(p.R2+p.R3);
+  const VB1=p.V1*R23/(p.R1+R23);
+  const I1=VB1/p.R3;                         // contribution of V1 alone (Is open)
+  const R12=(p.R1*p.R2)/(p.R1+p.R2);
+  const IB2=p.Is*R12/(R12+p.R3);
+  const I2=-IB2;                             // contribution of Is alone (V1 shorted), opposite ref direction
+  return {I1:I1,I2:I2,Inet:I1+I2};
+};
+TYPES.superposition.steps=(p,r)=>[
+  ["spI1",`I3 due to V1 (Is open): I3' = ${fmt(r.I1)}`],
+  ["spI2",`I3 due to Is (V1 shorted): I3'' = ${fmt(r.I2)}`],
+  ["spNet",`I3(net) = I3' + I3'' = ${fmt(r.I1)} + ${fmt(r.I2)} = ${fmt(r.Inet)}`]];
+TYPES.superposition.gen=()=>({V1:Vp(),Is:Ip(),R1:R(),R2:R(),R3:R()});
 
-const pick=a=>a[Math.floor(Math.random()*a.length)];
-function solution(type,p){const s=TYPES[type].system(p);return solve(s.A,s.b);}
+/* Order of the <select>, grouped by topic. */
+const ORDER=[
+  ["basics",["ohm","series","parallel","deltastar"]],
+  ["analysis",["mesh2","mesh3","super","node"]],
+  ["simplify",["superposition","thevenin","sourcetrans","maxpower"]]
+];
+
+function solution(type,p){
+  const t=TYPES[type];
+  if(t.mode==="eq"){const s=t.system(p);return solve(s.A,s.b);}
+  return t.compute(p);
+}
 function generate(type){
-  let p,x,tries=0;
-  do{
-    p={s1:1,s2:pick([1,-1])};
-    for(const k of TYPES[type].params)
-      p[k]=k[0]==="V"?pick([3,5,6,9,10,12,15,18,20,24]):k==="Is"?pick([0.5,1,1.5,2,3,4]):pick([1,2,3,4,5,6,8,9,10,12]);
-    x=solution(type,p);tries++;
-  }while(tries<3000&&x.some(v=>Math.abs(v*100-Math.round(v*100))>1e-7||Math.abs(v)<0.05));
+  const t=TYPES[type];let p,x,tries=0;
+  do{p=t.gen();x=solution(type,p);tries++;
+    const vals=t.mode==="eq"?x:Object.values(x);
+    var bad=vals.some(v=>!isFinite(v)||Math.abs(v*100-Math.round(v*100))>1e-6||Math.abs(v)<0.03);
+  }while(tries<4000&&bad);
   return p;
 }
 
-const svg=document.getElementById("svg");
-const el=(d)=>`<path d="${d}" fill="none" stroke="#7fd8b0" stroke-width="2.5"/>`;
+/* ---------------------------- drawing ---------------------------- */
+const svgEl=document.getElementById("svg");
+const el=(d,c="#7fd8b0")=>`<path d="${d}" fill="none" stroke="${c}" stroke-width="2.5"/>`;
 const text=(x,y,t,c="#e8e9f0",a="middle")=>`<text x="${x}" y="${y}" fill="${c}" font-size="15" text-anchor="${a}" font-family="Consolas,monospace">${t}</text>`;
-const TOP=50,BOT=250;
+const TOP=50,BOT=250,MID=150;
+const wire=(x1,x2,y)=>el(`M${x1} ${y}H${x2}`);
 function rH(x1,x2,y,label){const m=(x1+x2)/2;let d=`M${x1} ${y}H${m-30}`;for(let i=0;i<6;i++)d+=`L${m-25+i*10} ${y+(i%2?10:-10)}`;d+=`L${m+30} ${y}H${x2}`;return el(d)+text(m,y-18,label,"#6fc3ff");}
-function rV(x,label){const m=(TOP+BOT)/2;let d=`M${x} ${TOP}V${m-30}`;for(let i=0;i<6;i++)d+=`L${x+(i%2?10:-10)} ${m-25+i*10}`;d+=`L${x} ${m+30}V${BOT}`;return el(d)+text(x+18,m+5,label,"#6fc3ff","start");}
-function source(x,label,sign){const m=150;return el(`M${x} ${TOP}V${m-24}M${x} ${m+24}V${BOT}`)+
+function rV(x,label,y0=TOP,y1=BOT){const m=(y0+y1)/2;let d=`M${x} ${y0}V${m-30}`;for(let i=0;i<6;i++)d+=`L${x+(i%2?10:-10)} ${m-25+i*10}`;d+=`L${x} ${m+30}V${y1}`;return el(d)+text(x+18,m+5,label,"#6fc3ff","start");}
+function source(x,label,sign,y0=TOP,y1=BOT){const m=(y0+y1)/2;return el(`M${x} ${y0}V${m-24}M${x} ${m+24}V${y1}`)+
   `<circle cx="${x}" cy="${m}" r="24" fill="none" stroke="#f5b942" stroke-width="2.5"/>`+
   text(x,m-6,sign>0?"+":"−","#f5b942")+text(x,m+17,sign>0?"−":"+","#f5b942")+text(x-32,m+5,label,"#f5b942","end");}
-function isource(x,label){const m=150;return el(`M${x} ${TOP}V${m-24}M${x} ${m+24}V${BOT}M${x} ${m-13}V${m+12}M${x-6} ${m+3}L${x} ${m+13}L${x+6} ${m+3}`)+
+function isource(x,label,y0=TOP,y1=BOT){const m=(y0+y1)/2;return el(`M${x} ${y0}V${m-24}M${x} ${m+24}V${y1}M${x} ${m-13}V${m+12}M${x-6} ${m+3}L${x} ${m+13}L${x+6} ${m+3}`)+
   `<circle cx="${x}" cy="${m}" r="24" fill="none" stroke="#f5b942" stroke-width="2.5"/>`+text(x+32,m+5,label,"#f5b942","start");}
 const loop=(x,n)=>`<path d="M${x-22} 160A22 22 0 1 1 ${x} 172" fill="none" stroke="#b78cff" stroke-width="1.8"/><path d="M${x+9} 165L${x} 172L${x+9} 180" fill="none" stroke="#b78cff" stroke-width="1.8"/>`+text(x,155,"i"+n,"#b78cff");
 
-// Draw the circuit using the same values that are passed to the solver.
 function draw(type,p,u){
-  const R=k=>`${k}=${p[k]}${u.r}`,V=k=>`${p[k]}V`;
+  const R=k=>`${k}=${p[k]}${u.r}`,V=k=>`${p[k]}V`,I=k=>`${p[k]}${u.i}`;
   let s="";
   if(type==="mesh2"){
-    s=source(110,V("V1"),p.s1)+rH(110,360,TOP,R("R1"))+rV(360,R("R3"))+rH(360,610,TOP,R("R2"))+source(610,V("V2"),p.s2)+el(`M110 ${BOT}H610`)+loop(225,1)+loop(495,2);
+    s=source(110,V("V1"),p.s1)+rH(110,360,TOP,R("R1"))+rV(360,R("R3"))+rH(360,610,TOP,R("R2"))+source(610,V("V2"),p.s2)+wire(110,610,BOT)+loop(225,1)+loop(495,2);
   }else if(type==="mesh3"){
-    s=source(75,V("V1"),p.s1)+rH(75,265,TOP,R("R1"))+rV(265,R("R4"))+rH(265,455,TOP,R("R2"))+rV(455,R("R5"))+rH(455,645,TOP,R("R3"))+source(645,V("V2"),p.s2)+el(`M75 ${BOT}H645`)+loop(170,1)+loop(375,2)+loop(560,3);
-  }else{
-    s=source(110,V("V1"),p.s1)+rH(110,360,TOP,R("R1"))+isource(360,`${p.Is}${u.i}`)+rH(360,610,TOP,R("R2"))+rV(610,R("R3"))+el(`M110 ${BOT}H610`)+loop(235,1)+loop(495,2);
+    s=source(75,V("V1"),p.s1)+rH(75,265,TOP,R("R1"))+rV(265,R("R4"))+rH(265,455,TOP,R("R2"))+rV(455,R("R5"))+rH(455,645,TOP,R("R3"))+source(645,V("V2"),p.s2)+wire(75,645,BOT)+loop(170,1)+loop(375,2)+loop(560,3);
+  }else if(type==="super"){
+    s=source(110,V("V1"),p.s1)+rH(110,360,TOP,R("R1"))+isource(360,I("Is"))+rH(360,610,TOP,R("R2"))+rV(610,R("R3"))+wire(110,610,BOT)+loop(235,1)+loop(495,2);
+  }else if(type==="node"){
+    s=isource(110,I("Is1"))+rV(230,R("R1"))+wire(110,230,TOP)+rH(230,490,TOP,R("R2"))+rV(490,R("R3"))+isource(610,I("Is2"))+wire(490,610,TOP)+wire(110,610,BOT)+
+      text(230,36,"v1","#b78cff")+text(490,36,"v2","#b78cff");
+  }else if(type==="ohm"){
+    s=source(170,V("V1"),1)+rH(170,550,TOP,R("R1"))+wire(170,550,BOT)+
+      `<path d="M330 ${BOT-14}l-9 -9m9 9l9 -9m-9 9V${BOT-34}" fill="none" stroke="#b78cff" stroke-width="2"/>`+text(330,BOT-40,"I","#b78cff");
+  }else if(type==="series"){
+    s=source(90,V("V1"),1)+rH(90,290,TOP,R("R1"))+rH(290,490,TOP,R("R2")+" (Vx)")+rH(490,630,TOP,R("R3"))+wire(90,630,BOT);
+  }else if(type==="parallel"){
+    s=source(90,V("V1"),1)+wire(90,620,TOP)+wire(90,620,BOT)+rV(250,R("R1"))+rV(410,R("R2")+" (Ix)")+rV(560,R("R3"));
+  }else if(type==="deltastar"){
+    const A=[360,40],B=[200,260],C=[520,260];
+    s=`<path d="M${A[0]} ${A[1]}L${B[0]} ${B[1]}L${C[0]} ${C[1]}Z" fill="none" stroke="#7fd8b0" stroke-width="2.5"/>`+
+      text((A[0]+B[0])/2-18,(A[1]+B[1])/2,R("Ra"),"#6fc3ff","end")+
+      text((A[0]+C[0])/2+18,(A[1]+C[1])/2,R("Rc"),"#6fc3ff","start")+
+      text((B[0]+C[0])/2,B[1]+22,R("Rb"),"#6fc3ff")+
+      text(360,160,"→","#9ba4b4")+
+      el(`M600 60V140M600 140L560 220M600 140L640 220`)+
+      text(600,52,"R1","#f5b942")+text(548,236,"R2","#f5b942")+text(652,236,"R3","#f5b942");
+  }else if(type==="superposition"){
+    s=source(90,V("V1"),1)+rH(90,290,TOP,R("R1"))+rV(290,R("R2"))+wire(290,440,TOP)+rV(440,R("R3"))+wire(440,610,TOP)+isource(610,I("Is"))+wire(90,610,BOT)+
+      text(290,36,"B","#b78cff");
+  }else if(type==="thevenin"||type==="maxpower"){
+    const rl=type==="thevenin"?rV(610,R("RL"))+text(575,275,"a","#9ba4b4")+text(575,30,"b","#9ba4b4"):text(610,150,"RL?","#9ba4b4");
+    s=source(90,V("V1"),1)+rH(90,360,TOP,R("Ra"))+rV(360,R("Rb"))+wire(360,610,TOP)+wire(90,610,BOT)+rl;
+  }else if(type==="sourcetrans"){
+    s=source(90,V("V1"),p.s>0?1:-1)+rH(90,330,TOP,R("Rs"))+isource(330,I("Is"))+wire(330,480,TOP)+rV(480,R("R3"))+wire(90,480,BOT);
   }
-  svg.innerHTML=s;
+  svgEl.innerHTML=s;
 }
 
-
-
+/* ------------------------------ language ------------------------------ */
 const L={
-ar:{other:"English",type:"نوع المسألة",units:"الوحدات",gen:"مسألة جديدة",mesh2:"Mesh — حلقتين",mesh3:"Mesh — ثلاث حلقات",super:"Supermesh — مصدر تيار",
+ar:{other:"English",type:"نوع المسألة",units:"الوحدات",gen:"مسألة جديدة",
+mesh2:"Mesh — حلقتين",mesh3:"Mesh — ثلاث حلقات",super:"Supermesh — مصدر تيار",node:"Node Analysis / KCL",
+ohm:"قانون أوم",series:"مقاومات على التوالي",parallel:"مقاومات على التوازي",deltastar:"تحويل Delta–Star",
+superposition:"Superposition",thevenin:"Thevenin",sourcetrans:"Source Transformation",maxpower:"Maximum Power Transfer",
+grp_basics:"الأساسيات",grp_analysis:"طرق التحليل",grp_simplify:"التبسيط والنظريات",
 send:"إرسال",hintBtn:"تلميح",showBtn:"وريني الحل",explainBtn:"اشرحلي",settings:"إعدادات الـ AI",remember:"افتكر المفتاح على الجهاز ده",promptLabel:"برومبت المذاكرة (اختياري)",
 keyNote:"المفتاح بيتبعت للعنوان اللي كتبته بس. ماتكتبوش جوه الكود وانت بترفع على GitHub.",editTitle:"عدّل الأرقام",targetNote:"أو حدد قيمة المطلوب، والكود يحسب جهد المصدر V1.",calc:"احسب V1",
-target:"المطلوب",q:(m,a)=>`باستخدام ${m} Analysis، أوجد المطلوب: ${a}. كل تيارات الحلقات مع عقارب الساعة.`,
-askMesh2:"I3 (التيار في R3 لأسفل)",askMesh3:"التيار في R4 لأسفل",askSuper:"التيار i2",
-eq:"معادلة",cur:"التيارات",req:"المطلوب",
+target:"المطلوب",q:(m,a)=>`باستخدام ${m} Analysis، أوجد المطلوب: ${a}. كل تيارات/جهود الحلقات أو العقد بالترتيب المعتاد.`,
+qf:(m,labels)=>`باستخدام ${m}، أوجد: ${labels.join("، ")}.`,
+askMesh2:"I3 (التيار في R3 لأسفل)",askMesh3:"التيار في R4 لأسفل",askSuper:"التيار i2",askNode:"التيار في R2 (من v1 إلى v2)",
+eq:"معادلة",cur:"التيارات/الجهود",req:"المطلوب",
 start:n=>`يلا نحل سوا. اكتب معادلة من المعادلات الـ${n} هنا، مثال للشكل: -5 + 2i1 + 3(i1-i2) = 0\nولو عندك سؤال اكتبه عادي.`,
-goodEq:(n,left)=>`صح ✓ المعادلة ${n}.`+(left?` فاضل ${left}.`:"\nدلوقتي حلهم واكتب التيارات، مثال: i1=2, i2=1"),
+startFields:labels=>`اكتب النتائج هنا بأي ترتيب، بالشكل: ${labels[0]}=12.5\nولو عندك سؤال اكتبه عادي.`,
+goodEq:(n,left)=>`صح ✓ المعادلة ${n}.`+(left?` فاضل ${left}.`:"\nدلوقتي حلهم واكتب القيم، مثال: i1=2, i2=1"),
 dup:"المعادلة دي كتبتها قبل كده. هات معادلة تانية.",
-signSrc:"قريب. إشارة المصدر معكوسة.",signOther:"قريب. راجع الإشارات في المعادلة.",wrongEq:"المعادلة دي مش مظبوطة. راجع العناصر اللي في الحلقة وتيار المقاومة المشتركة.",
-goodCur:"صح ✓ كل التيارات. دلوقتي اكتب قيمة المطلوب.",someCur:(o,m)=>`${o} صح. لسه ${m}.`,badCur:w=>`غلط في: ${w}. راجع حل المعادلات.`,
+signSrc:"قريب. إشارة المصدر معكوسة.",signOther:"قريب. راجع الإشارات في المعادلة.",wrongEq:"المعادلة دي مش مظبوطة. راجع العناصر اللي في الحلقة/العقدة والعنصر المشترك.",
+goodCur:"صح ✓ كل القيم. دلوقتي اكتب قيمة المطلوب.",someCur:(o,m)=>`${o} صح. لسه ${m}.`,badCur:w=>`غلط في: ${w}. راجع حل المعادلات.`,
 done:"صح ✓ خلصت المسألة كلها. جامد!",badReq:"قيمة المطلوب غلط.",signReq:"القيمة صح والإشارة معكوسة.",
+fieldOk:l=>`${l}: صح ✓`,fieldSign:l=>`${l}: القيمة صح والإشارة معكوسة.`,fieldBad:l=>`${l}: غلط.`,
 finished:"المسألة خلصت. اسألني عنها أو ولّد واحدة جديدة.",shown:"الحل ظاهر تحت الشات.",
 noKey:"عشان أرد على أسئلتك، حط الـ Base URL والموديل والمفتاح في إعدادات الـ AI.",thinking:"…",err:e=>`الاتصال بالـ AI فشل: ${e}`,
 bad:"قيمة غير صالحة. المقاومة لازم تكون أكبر من صفر.",set:v=>`V1 بقى ${v} V.`,rev:" بقطبية معكوسة",
-steps:{kvl1:"KVL للحلقة 1",kvl2:"KVL للحلقة 2",kvl3:"KVL للحلقة 3",cs:"معادلة مصدر التيار",sm:"KVL للـ Supermesh"},solveT:"حل المعادلات",
-hMesh2:"امشِ مع عقارب الساعة. في الحلقة 1 تيار R3 هو (i1 - i2).",hMesh3:"الحلقة الوسطى فيها مقاومتين مشتركتين: R4 و R5.",hSuper:"ماتكتبش KVL على مصدر التيار. اكتب علاقته بـ i1 و i2، وبعدين KVL على المحيط الخارجي.",
-explain:"اشرحلي فكرة المسألة دي والقانون المستخدم من غير ما تديني الناتج.",wrongAsk:"اشرحلي باختصار غلطت فين من غير ما تكتب الإجابة الصح.",reply:"Reply in Egyptian Arabic."},
-en:{other:"العربية",type:"Question type",units:"Units",gen:"New question",mesh2:"Mesh — two loops",mesh3:"Mesh — three loops",super:"Supermesh — current source",
+steps:{kvl1:"KVL للحلقة 1",kvl2:"KVL للحلقة 2",kvl3:"KVL للحلقة 3",cs:"معادلة مصدر التيار",sm:"KVL للـ Supermesh",
+  kcl1:"KCL عند العقدة 1",kcl2:"KCL عند العقدة 2",ohmI:"قانون أوم",ohmP:"القدرة",reqSeries:"المقاومة المكافئة (توالي)",
+  reqParallel:"المقاومة المكافئة (توازي)",vx:"الجهد Vx",ix:"التيار Ix",dsR1:"R1",dsR2:"R2",dsR3:"R3",
+  spI1:"إسهام V1 (مصدر التيار مفتوح)",spI2:"إسهام Is (مصدر الجهد مقصور)",spNet:"المجموع",
+  vth:"جهد Thevenin (VTH)",rth:"مقاومة Thevenin (RTH)",il:"تيار الحمل IL",pmax:"أقصى قدرة",
+  srcI1:"تحويل المصدر",srcV0:"الجهد الناتج V0"},
+solveT:"حل المعادلات",
+hMesh2:"امشِ مع عقارب الساعة. في الحلقة 1 تيار R3 هو (i1 - i2).",hMesh3:"الحلقة الوسطى فيها مقاومتين مشتركتين: R4 و R5.",
+hSuper:"ماتكتبش KVL على مصدر التيار. اكتب علاقته بـ i1 و i2، وبعدين KVL على المحيط الخارجي.",
+hNode:"اكتب KCL عند كل عقدة: التيار الداخل (من مصدر التيار) = مجموع التيار الخارج في المقاومات.",
+hOhm:"I = V/R، وP = V×I.",hSeries:"نفس التيار في كل المقاومات. اجمع المقاومات الأول.",
+hParallel:"نفس الجهد على كل فرع. احسب تيار كل فرع لوحده بقانون أوم.",
+hDeltastar:"كل مقاومة في النجمة = حاصل ضرب الضلعين المجاورين لها في المثلث ÷ مجموع الثلاثة.",
+hSuperposition:"افصل كل مصدر لوحده: اقفل مصادر الجهد (قصر) وافتح مصادر التيار، واحسب، وكرر، واجمع.",
+hThevenin:"VTH = جهد الدائرة المفتوحة عند الأطراف. RTH = المقاومة بعد قصر مصادر الجهد.",
+hSourcetrans:"مصدر جهد V مع مقاومة توالي Rs = مصدر تيار I=V/Rs مع نفس المقاومة بالتوازي.",
+hMaxpower:"أقصى قدرة تنتقل للحمل لما RL = RTH.",
+explain:"اشرحلي فكرة المسألة دي والقانون المستخدم من غير ما تديني الناتج.",wrongAsk:"اشرحلي باختصار غلطت فين من غير ما تكتب الإجابة الصح.",reply:"Reply in Egyptian Arabic.",
+fl:{I:"التيار I",P:"القدرة P",Req:"المقاومة المكافئة",Vx:"الجهد Vx",IT:"التيار الكلي IT",Ix:"التيار Ix",
+  R1:"R1",R2:"R2",R3:"R3",Vth:"VTH",Rth:"RTH",IL:"تيار الحمل IL",RL:"RL",Pmax:"أقصى قدرة Pmax",
+  I1:"I1",I2:"I2",Inet:"التيار الكلي I(net)",V0:"الجهد V0"}
+},
+en:{other:"العربية",type:"Question type",units:"Units",gen:"New question",
+mesh2:"Mesh — two loops",mesh3:"Mesh — three loops",super:"Supermesh — current source",node:"Node Analysis / KCL",
+ohm:"Ohm's Law",series:"Series resistors",parallel:"Parallel resistors",deltastar:"Delta–Star transform",
+superposition:"Superposition",thevenin:"Thevenin",sourcetrans:"Source Transformation",maxpower:"Maximum Power Transfer",
+grp_basics:"Basics",grp_analysis:"Analysis methods",grp_simplify:"Simplification & theorems",
 send:"Send",hintBtn:"Hint",showBtn:"Show solution",explainBtn:"Explain",settings:"AI settings",remember:"Remember the key on this device",promptLabel:"Study prompt (optional)",
 keyNote:"The key is sent only to the URL you enter. Never put it in the code you upload to GitHub.",editTitle:"Edit the numbers",targetNote:"Or set the required value and the code finds source V1.",calc:"Find V1",
-target:"Required",q:(m,a)=>`Using ${m} Analysis, find ${a}. All mesh currents are clockwise.`,
-askMesh2:"I3 (current down through R3)",askMesh3:"the current down through R4",askSuper:"the current i2",
-eq:"Equation",cur:"Currents",req:"Required",
+target:"Required",q:(m,a)=>`Using ${m} Analysis, find ${a}. All mesh/node variables follow the usual convention.`,
+qf:(m,labels)=>`Using ${m}, find: ${labels.join(", ")}.`,
+askMesh2:"I3 (current down through R3)",askMesh3:"the current down through R4",askSuper:"the current i2",askNode:"the current through R2 (from v1 to v2)",
+eq:"Equation",cur:"Values",req:"Required",
 start:n=>`Let's solve it together. Type one of the ${n} equations here, in this form: -5 + 2i1 + 3(i1-i2) = 0\nYou can also just ask a question.`,
-goodEq:(n,left)=>`Correct ✓ equation ${n}.`+(left?` ${left} to go.`:"\nNow solve them and type the currents, like: i1=2, i2=1"),
+startFields:labels=>`Type the results here in any order, like: ${labels[0]}=12.5\nYou can also just ask a question.`,
+goodEq:(n,left)=>`Correct ✓ equation ${n}.`+(left?` ${left} to go.`:"\nNow solve them and type the values, like: i1=2, i2=1"),
 dup:"You already have this equation. Give me another one.",
-signSrc:"Close. The source sign is reversed.",signOther:"Close. Check the signs in the equation.",wrongEq:"That equation is not right. Check the elements in the loop and the current in the shared resistor.",
-goodCur:"Correct ✓ all currents. Now type the required value.",someCur:(o,m)=>`${o} correct. Still need ${m}.`,badCur:w=>`Wrong: ${w}. Check how you solved the equations.`,
+signSrc:"Close. The source sign is reversed.",signOther:"Close. Check the signs in the equation.",wrongEq:"That equation is not right. Check the elements in the loop/node and the shared element.",
+goodCur:"Correct ✓ all values. Now type the required value.",someCur:(o,m)=>`${o} correct. Still need ${m}.`,badCur:w=>`Wrong: ${w}. Check how you solved the equations.`,
 done:"Correct ✓ You finished the whole question!",badReq:"The required value is wrong.",signReq:"Right value, wrong sign.",
+fieldOk:l=>`${l}: correct ✓`,fieldSign:l=>`${l}: right value, wrong sign.`,fieldBad:l=>`${l}: wrong.`,
 finished:"This question is done. Ask me about it or make a new one.",shown:"The solution is shown below the chat.",
 noKey:"To get answers to questions, add the Base URL, model and key in AI settings.",thinking:"…",err:e=>`Could not reach the AI: ${e}`,
 bad:"Invalid value. Resistance must be above zero.",set:v=>`V1 is now ${v} V.`,rev:" with reversed polarity",
-steps:{kvl1:"KVL, loop 1",kvl2:"KVL, loop 2",kvl3:"KVL, loop 3",cs:"Current source equation",sm:"KVL, supermesh"},solveT:"Solve the equations",
-hMesh2:"Go clockwise. In loop 1 the current in R3 is (i1 - i2).",hMesh3:"The middle loop has two shared resistors: R4 and R5.",hSuper:"Do not write KVL across the current source. Relate it to i1 and i2, then apply KVL around the outside.",
-explain:"Explain the idea of this question and the law used, without giving the result.",wrongAsk:"Briefly explain what I got wrong without writing the correct answer.",reply:"Reply in English."}};
+steps:{kvl1:"KVL, loop 1",kvl2:"KVL, loop 2",kvl3:"KVL, loop 3",cs:"Current source equation",sm:"KVL, supermesh",
+  kcl1:"KCL at node 1",kcl2:"KCL at node 2",ohmI:"Ohm's law",ohmP:"Power",reqSeries:"Equivalent resistance (series)",
+  reqParallel:"Equivalent resistance (parallel)",vx:"Voltage Vx",ix:"Current Ix",dsR1:"R1",dsR2:"R2",dsR3:"R3",
+  spI1:"Contribution of V1 (current source open)",spI2:"Contribution of Is (voltage source shorted)",spNet:"Net sum",
+  vth:"Thevenin voltage (VTH)",rth:"Thevenin resistance (RTH)",il:"Load current IL",pmax:"Maximum power",
+  srcI1:"Source conversion",srcV0:"Resulting voltage V0"},
+solveT:"Solve the equations",
+hMesh2:"Go clockwise. In loop 1 the current in R3 is (i1 - i2).",hMesh3:"The middle loop has two shared resistors: R4 and R5.",
+hSuper:"Do not write KVL across the current source. Relate it to i1 and i2, then apply KVL around the outside.",
+hNode:"Write KCL at each node: current in (from the current source) = sum of currents leaving through resistors.",
+hOhm:"I = V/R, and P = V×I.",hSeries:"Same current through every resistor. Add the resistances first.",
+hParallel:"Same voltage across every branch. Compute each branch's current with Ohm's law.",
+hDeltastar:"Each star resistor = product of the two adjacent delta resistors ÷ sum of all three.",
+hSuperposition:"Isolate each source: short voltage sources, open current sources, compute, repeat, then sum.",
+hThevenin:"VTH = open-circuit voltage at the terminals. RTH = resistance seen after shorting voltage sources.",
+hSourcetrans:"A voltage source V with series Rs = a current source I=V/Rs with the same R in parallel.",
+hMaxpower:"Maximum power transfers to the load when RL = RTH.",
+explain:"Explain the idea of this question and the law used, without giving the result.",wrongAsk:"Briefly explain what I got wrong without writing the correct answer.",reply:"Reply in English.",
+fl:{I:"Current I",P:"Power P",Req:"Equivalent resistance",Vx:"Voltage Vx",IT:"Total current IT",Ix:"Current Ix",
+  R1:"R1",R2:"R2",R3:"R3",Vth:"VTH",Rth:"RTH",IL:"Load current IL",RL:"RL",Pmax:"Max power Pmax",
+  I1:"I1",I2:"I2",Inet:"Net current I(net)",V0:"Voltage V0"}
+}};
 let lang="ar";
 const T=k=>L[lang][k];
 const Cap=s=>s[0].toUpperCase()+s.slice(1);
 
-// Read a typed equation and turn it into coefficients for comparison.
-function linear(src){
+/* ------------------------- equation parsing ------------------------- */
+function linear(src,letter){
   let p=0;const s=src;
   const add=(a,b,k=1)=>a.map((v,i)=>v+k*b[i]),isC=a=>!a[0]&&!a[1]&&!a[2],scale=(a,k)=>a.map(v=>v*k);
   function expr(){let v=term();while(s[p]==="+"||s[p]==="-"){const op=s[p++];v=add(v,term(),op==="+"?1:-1);}return v;}
   function term(){let v=factor();for(;;){
-    let op="*";if(s[p]==="*"||s[p]==="/")op=s[p++];else if(!(s[p]==="("||s[p]==="i"||/[0-9.]/.test(s[p]||"")))return v;
+    let op="*";if(s[p]==="*"||s[p]==="/")op=s[p++];else if(!(s[p]==="("||s[p]===letter||/[0-9.]/.test(s[p]||"")))return v;
     const w=factor();
     if(op==="/"){if(!isC(w)||!w[3])throw 0;v=scale(v,1/w[3]);}
     else if(isC(w))v=scale(v,w[3]);else if(isC(v))v=scale(w,v[3]);else throw 0;}}
@@ -371,48 +586,58 @@ function linear(src){
     if(s[p]==="-"){p++;return scale(factor(),-1);}
     if(s[p]==="+"){p++;return factor();}
     if(s[p]==="("){p++;const v=expr();if(s[p++]!==")")throw 0;return v;}
-    const cur=/^i([123])/.exec(s.slice(p));if(cur){p+=2;const v=[0,0,0,0];v[cur[1]-1]=1;return v;}
+    const cur=new RegExp("^"+letter+"([123])").exec(s.slice(p));if(cur){p+=2;const v=[0,0,0,0];v[cur[1]-1]=1;return v;}
     const num=/^(\d+\.?\d*|\.\d+)/.exec(s.slice(p));if(num){p+=num[0].length;return[0,0,0,Number(num[0])];}
     throw 0;}
   const v=expr();if(p!==s.length)throw 0;return v;
 }
 const clean=t=>t.replace(/[٠-٩]/g,d=>"٠١٢٣٤٥٦٧٨٩".indexOf(d)).replace(/٫/g,".").replace(/[−–]/g,"-").replace(/[×·]/g,"*")
-  .replace(/I/g,"i").replace(/(?<![i\d.])(\d*\.?\d+)\s*(mA|kΩ|Ω|A|V|v)(?![a-z0-9])/g,"$1").replace(/(i[123]\s*=\s*-?[\d.]+)\s*(mA|A)/g,"$1").replace(/\s+/g,"");
-function parseEq(t){const s=clean(t).split("=");if(s.length!==2)return null;
-  try{const a=linear(s[0]),b=linear(s[1]),v=a.map((x,i)=>x-b[i]);return v.slice(0,3).some(x=>x)?v:null;}catch(e){return null;}}
+  .replace(/I/g,"i").replace(/V(?=\d)/g,"v")
+  .replace(/(?<![a-z\d.])(\d*\.?\d+)\s*(mA|kΩ|Ω|A|V|v|W|w)(?![a-z0-9])/g,"$1").replace(/\s+/g,"");
+function parseEq(t,raw){const s=clean(raw).split("=");if(s.length!==2)return null;
+  try{const a=linear(s[0],t.varPrefix),b=linear(s[1],t.varPrefix),v=a.map((x,i)=>x-b[i]);return v.slice(0,3).some(x=>x)?v:null;}catch(e){return null;}}
 
+/* ------------------------------ state ------------------------------ */
 const $=id=>document.getElementById(id);
 let type="mesh2",P,st,log=[],hist=[],round=0;
 const units=()=>$("unit").value==="a"?{r:"Ω",i:"A"}:{r:"kΩ",i:"mA"};
+const unitOf=u=>u==="r"?units().r:u==="i"?units().i:u==="v"?"V":u==="w"?"W":"";
 const current=()=>solution(type,P);
-const askName=()=>T("ask"+Cap(type));
 const near=(a,b)=>Math.abs(a-b)<=Math.max(0.0015,Math.abs(b)*0.005);
 
-function expected(){const s=TYPES[type].system(P);return s.A.map((r,i)=>[r[0],r[1],r[2]||0,-s.b[i]]);}
-const close=(a,b)=>Math.abs(a-b)<1e-6;
+/* ---- eq-mode helpers ---- */
+function expected(){const t=TYPES[type],s=t.system(P);return s.A.map((r,i)=>[r[0],r[1],r[2]||0,-s.b[i]]);}
+/* Loose enough to accept a coefficient copied from the 3-decimal text shown
+   in steps()/hints (e.g. node-analysis conductances like 1/3=0.333), but
+   still far tighter than a genuinely wrong equation would ever land. */
+const close=(a,b)=>Math.abs(a-b)<=Math.max(1e-6,Math.abs(b)*0.01+0.002);
 function multiple(v,e){const j=e.findIndex(x=>x),k=v[j]/e[j];return Math.abs(k)>1e-9&&e.every((x,i)=>close(v[i],k*x));}
-/* قريب = نفس القيم المطلقة بإشارات مختلفة */
 function signSlip(v,e){const j=e.findIndex(x=>x),k=Math.abs(v[j]/e[j]);if(!(k>1e-9))return null;
   if(!e.every((x,i)=>close(Math.abs(v[i]),k*Math.abs(x))))return null;
   const d=v.slice(0,3).every((x,i)=>close(x,v[j]/e[j]*e[i]));return d?"signSrc":"signOther";}
 
+/* ------------------------------ chat log ------------------------------ */
 function paint(){
   const box=$("log");box.textContent="";
   for(const m of log){const d=document.createElement("div");d.className="b "+(m.cls||"");d.textContent=m.text();box.append(d);}
   box.scrollTop=box.scrollHeight;
-  const chips=st.eq.map((s,i)=>[`${T("eq")} ${i+1}`,s]).concat([[T("cur"),st.cur],[T("req"),st.req]]);
+  const t=TYPES[type];let chips;
+  if(t.mode==="eq"){
+    chips=st.eq.map((s,i)=>[`${T("eq")} ${i+1}`,s]).concat([[T("cur"),st.cur],[T("req"),st.req]]);
+  }else{
+    chips=t.fields.map(f=>[T("fl")[f.key]||f.key,st.f[f.key]]);
+  }
   $("chips").innerHTML=chips.map(c=>`<span class="chip ${c[1]}">${c[0]}${c[1]==="ok"?" ✓":c[1]==="bad"?" ✗":""}</span>`).join("");
 }
 function say(text,cls){const m={text:typeof text==="function"?text:()=>text,cls};log.push(m);paint();return m;}
 
-
-// Check the work in order: equations first, then currents, then the requested value.
-function grade(raw,me){
-  const u=units(),x=current(),t=TYPES[type],exp=expected();
+/* -------------------------- grading (both modes) -------------------------- */
+function gradeEq(t,raw,me){
+  const x=current(),exp=expected();
   const verdict=(ok,fn)=>{me.cls="me "+(ok?"ok":"bad");say(fn,ok?"ok":"bad");hist.push({role:"user",content:raw},{role:"assistant",content:fn()});if(!ok)askAI(T("wrongAsk"),true);return true;};
   if(st.req==="ok")return false;
   if(st.eq.some(s=>s!=="ok")){
-    const v=parseEq(raw);if(!v)return false;
+    const v=parseEq(t,raw);if(!v)return false;
     const slot=st.eq.findIndex(s=>s!=="ok"),hit=exp.findIndex((e,i)=>st.eq[i]!=="ok"&&multiple(v,e));
     if(hit>=0){st.eq[hit]="ok";st.eq.forEach((s,i)=>{if(s==="bad")st.eq[i]="";});const left=st.eq.filter(s=>s!=="ok").length;return verdict(true,()=>T("goodEq")(hit+1,left));}
     if(exp.some((e,i)=>st.eq[i]==="ok"&&multiple(v,e))){say(()=>T("dup"));return true;}
@@ -420,39 +645,72 @@ function grade(raw,me){
     const slip=exp.map((e,i)=>st.eq[i]!=="ok"&&signSlip(v,e)).find(Boolean);
     return verdict(false,()=>T(slip||"wrongEq"));
   }
-  const s=clean(raw),found=[...s.matchAll(/i([123])=(-?\d*\.?\d+)/g)].filter(m=>+m[1]<=t.unknowns.length);
+  const s=clean(raw),re=new RegExp(t.varPrefix+"([123])=(-?\\d*\\.?\\d+)","g"),found=[...s.matchAll(re)].filter(m=>+m[1]<=t.unknowns.length);
   if(st.cur!=="ok"){
     if(!found.length)return false;
     const wrong=found.filter(m=>!near(+m[2],x[m[1]-1]));
-    found.forEach(m=>{if(near(+m[2],x[m[1]-1]))st.got.add("i"+m[1]);else st.got.delete("i"+m[1]);});
-    if(wrong.length){st.cur="bad";return verdict(false,()=>T("badCur")(wrong.map(m=>"i"+m[1]).join("، ")));}
+    found.forEach(m=>{if(near(+m[2],x[m[1]-1]))st.got.add(t.varPrefix+m[1]);else st.got.delete(t.varPrefix+m[1]);});
+    if(wrong.length){st.cur="bad";return verdict(false,()=>T("badCur")(wrong.map(m=>t.varPrefix+m[1]).join("، ")));}
     const miss=t.unknowns.filter(k=>!st.got.has(k));
     if(miss.length){st.cur="";const have=[...st.got].join(", ");return verdict(true,()=>T("someCur")(have,miss.join(", ")));}
     st.cur="ok";return verdict(true,()=>T("goodCur"));
   }
   const m=/^(?:[a-z]+[0-9o]?=)?(-?\d*\.?\d+)$/.exec(s);if(!m)return false;
-  const v=+m[1],r=t.target(x);
+  const v=+m[1],r=t.target(x,P);
   if(near(v,r)){st.req="ok";return verdict(true,()=>T("done"));}
   st.req="bad";return verdict(false,()=>T(near(-v,r)?"signReq":"badReq"));
 }
+function gradeFields(t,raw,me){
+  const res=t.compute(P),s=clean(raw);
+  const keys=t.fields.map(f=>f.key);
+  const re=new RegExp("("+keys.join("|")+")=(-?\\d*\\.?\\d+)","gi");
+  const found=[...s.matchAll(re)];
+  if(!found.length)return false;
+  const lines=[];let anyBad=false;
+  for(const m of found){
+    const key=keys.find(k=>k.toLowerCase()===m[1].toLowerCase());if(!key)continue;
+    const v=+m[2],r=res[key],label=T("fl")[key]||key;
+    if(near(v,r)){st.f[key]="ok";lines.push(T("fieldOk")(label));}
+    else if(near(-v,r)){st.f[key]="bad";anyBad=true;lines.push(T("fieldSign")(label));}
+    else{st.f[key]="bad";anyBad=true;lines.push(T("fieldBad")(label));}
+  }
+  const allOk=t.fields.every(f=>st.f[f.key]==="ok");
+  if(allOk)lines.push(T("done"));
+  const ok=!anyBad;
+  me.cls="me "+(ok?"ok":"bad");
+  say(()=>lines.join("\n"),ok?"ok":"bad");
+  hist.push({role:"user",content:raw},{role:"assistant",content:lines.join("\n")});
+  if(anyBad)askAI(T("wrongAsk"),true);
+  return true;
+}
+function grade(raw,me){
+  const t=TYPES[type];
+  return t.mode==="eq"?gradeEq(t,raw,me):gradeFields(t,raw,me);
+}
 
-// Give the tutor the current circuit details and the student's progress.
+/* ------------------------------ AI tutor ------------------------------ */
 function context(){
-  const u=units(),x=current(),t=TYPES[type];
-  return [
+  const t=TYPES[type],u=units();
+  const lines=[
     "You are a patient tutor for an undergraduate circuit analysis course. "+T("reply"),
     "The student is solving the question below. Guide one step at a time. Do not reveal results they have not reached unless they clearly ask for the full solution.",
     "The values and solution here were computed by code. Treat them as correct and do not recompute different ones.",
     $("prompt").value.trim(),
-    `Question type: ${type}. Units: ${u.r}, ${u.i}, V.`,
-    `Layout, left to right: ${type==="mesh2"?"V1, R1 on top, R3 shared (vertical), R2 on top, V2":type==="mesh3"?"V1, R1 top, R4 shared, R2 top, R5 shared, R3 top, V2":"V1, R1 top, current source Is shared pointing down, R2 top, R3 vertical on the right"}.`,
-    "Values: "+t.params.map(k=>`${k}=${P[k]}`).join(", ")+`; V1 positive terminal ${P.s1>0?"up":"down"}`+(type==="super"?"":`; V2 positive terminal ${P.s2>0?"up":"down"}`)+".",
-    "Equations: "+t.steps(P).map(s=>s[1]).join(" | "),
-    "Solution: "+t.unknowns.map((k,i)=>`${k}=${fmt(x[i])}`).join(", ")+`; required (${L.en["ask"+Cap(type)]}) = ${fmt(t.target(x))}.`,
-    `Progress: equations correct ${st.eq.filter(s=>s==="ok").length}/${st.eq.length}; currents ${st.cur||"pending"}; required ${st.req||"pending"}.`
-  ].filter(Boolean).join("\n");
+    `Question type: ${type}. Units: ${u.r}, ${u.i}, V, W.`,
+    "Values: "+t.params.map(k=>`${k}=${P[k]}`).join(", ")+".",
+    "Worked steps: "+t.steps(P,t.mode==="eq"?undefined:t.compute(P)).map(s=>s[1]).join(" | ")
+  ];
+  if(t.mode==="eq"){
+    const x=current();
+    lines.push("Solution: "+t.unknowns.map((k,i)=>`${k}=${fmt(x[i])}`).join(", ")+`; required = ${fmt(t.target(x,P))}.`);
+    lines.push(`Progress: equations correct ${st.eq.filter(s=>s==="ok").length}/${st.eq.length}; values ${st.cur||"pending"}; required ${st.req||"pending"}.`);
+  }else{
+    const r=t.compute(P);
+    lines.push("Solution: "+t.fields.map(f=>`${f.key}=${fmt(r[f.key])}`).join(", ")+".");
+    lines.push("Progress: "+t.fields.map(f=>`${f.key} ${st.f[f.key]||"pending"}`).join(", ")+".");
+  }
+  return lines.filter(Boolean).join("\n");
 }
-
 function readReply(raw){
   let d;try{d=JSON.parse(raw);}catch(e){return /^\s*</.test(raw)?"":raw.trim();}
   const found=typeof d==="string"?d:d.choices?.[0]?.message?.content??d.candidates?.[0]?.content?.parts?.map(p=>p.text).join("")??
@@ -460,10 +718,8 @@ function readReply(raw){
   if(!found)throw new Error("unknown reply format: "+raw.slice(0,200));
   return found;
 }
-// Use the tutor for explanations and guidance; numeric grading stays local.
 async function askAI(question,auto){
   const url=$("url").value.trim().replace(/\/+$/,""),model=$("model").value.trim(),key=$("key").value.trim();
-
   const own=/\/gemini$/.test(url);
   if(!url||(!own&&!model)){if(!auto){say(()=>T("noKey"),"");$("settings").open=true;}return;}
   const r=round;hist.push({role:"user",content:question});
@@ -483,35 +739,63 @@ async function askAI(question,auto){
   paint();
 }
 
-
+/* ------------------------------ UI glue ------------------------------ */
+function buildTypeSelect(){
+  const sel=$("type");sel.innerHTML="";
+  for(const [grp,keys] of ORDER){
+    const og=document.createElement("optgroup");og.label=T("grp_"+grp);
+    for(const k of keys){const o=document.createElement("option");o.value=k;o.textContent=T(k);og.append(o);}
+    sel.append(og);
+  }
+  sel.value=type;
+}
 function inputs(){
-  const u=units();
-  $("params").innerHTML=TYPES[type].params.map(k=>`<label>${k} (${k[0]==="R"?u.r:k==="Is"?u.i:"V"})<input type="number" step="any" data-k="${k}" value="${P[k]}"></label>`).join("");
+  const u=units(),t=TYPES[type];
+  $("params").innerHTML=t.params.map(k=>`<label>${k} (${k[0]==="R"?u.r:k==="Is"?u.i:k==="s"||k==="s1"||k==="s2"?"":"V"})<input type="number" step="any" data-k="${k}" value="${P[k]}"></label>`).join("");
 }
 function texts(){
   document.documentElement.lang=lang;document.documentElement.dir=lang==="ar"?"rtl":"ltr";
   $("lang").textContent=T("other");
   document.querySelectorAll("[data-t]").forEach(e=>e.textContent=T(e.dataset.t));
-  for(const o of $("type").options)o.textContent=T(o.value);
-  $("question").textContent=T("q")(type==="super"?"Supermesh":"Mesh",askName());
-  $("targetLabel").textContent=`${T("target")} (${units().i})`;
+  const t=TYPES[type],methodName=T(type);
+  buildTypeSelect();
+  if(t.mode==="eq"){
+    $("question").textContent=T("q")(methodName,T("ask"+Cap(type)));
+    $("targetBox").style.display="";$("targetNote").style.display="";
+    $("targetLabel").textContent=`${T("target")} (${units().i})`;
+  }else{
+    const labels=t.fields.map(f=>T("fl")[f.key]||f.key);
+    $("question").textContent=T("qf")(methodName,labels);
+    $("targetBox").style.display="none";$("targetNote").style.display="none";
+  }
 }
 function reset(){
   round++;hist=[];log=[];
-  const n=TYPES[type].unknowns.length;
-  st={eq:Array(n).fill(""),cur:"",req:"",got:new Set()};
+  const t=TYPES[type];
+  if(t.mode==="eq"){
+    st={eq:Array(t.unknowns.length).fill(""),cur:"",req:"",got:new Set()};
+  }else{
+    st={f:{}};t.fields.forEach(f=>st.f[f.key]="");
+  }
   draw(type,P,units());texts();$("target").value="";$("solution").innerHTML="";$("editMsg").textContent="";
-  say(()=>T("start")(n));
+  if(t.mode==="eq")say(()=>T("start")(t.unknowns.length));
+  else say(()=>T("startFields")(t.fields.map(f=>f.key)));
 }
 function newProblem(){type=$("type").value;P=generate(type);inputs();reset();}
 function showSolution(){
-  const x=current(),t=TYPES[type],u=units(),steps=t.steps(P);
+  const t=TYPES[type],u=units();
   const step=(n,title,body)=>`<p>${n}. ${title}</p><div class="math">${body}</div>`;
-  $("solution").innerHTML=steps.map((s,i)=>step(i+1,T("steps")[s[0]],s[1])).join("")+
-    step(steps.length+1,T("solveT"),t.unknowns.map((k,i)=>`${k} = ${fmt(x[i])} ${u.i}`).join("\n"))+
-    step(steps.length+2,T("req"),`${fmt(t.target(x))} ${u.i}`);
+  if(t.mode==="eq"){
+    const x=current(),steps=t.steps(P);
+    $("solution").innerHTML=steps.map((s,i)=>step(i+1,T("steps")[s[0]],s[1])).join("")+
+      step(steps.length+1,T("solveT"),t.unknowns.map((k,i)=>`${k} = ${fmt(x[i])} ${u.i}`).join("\n"))+
+      step(steps.length+2,T("req"),`${fmt(t.target(x,P))} ${u.i}`);
+  }else{
+    const r=t.compute(P),steps=t.steps(P,r);
+    $("solution").innerHTML=steps.map((s,i)=>step(i+1,T("steps")[s[0]]||s[0],s[1])).join("")+
+      step(steps.length+1,T("req"),t.fields.map(f=>`${f.key} = ${fmt(r[f.key])} ${unitOf(f.unit)}`).join("\n"));
+  }
 }
-
 $("send").addEventListener("submit",e=>{
   e.preventDefault();const raw=$("msg").value.trim();if(!raw)return;$("msg").value="";
   const me=say(raw,"me");
@@ -529,8 +813,8 @@ $("params").addEventListener("change",e=>{
 });
 $("applyTarget").onclick=()=>{
   const want=Number($("target").value),t=TYPES[type];
-  if($("target").value===""||!isFinite(want))return;
-  const at=v=>t.target(solution(type,{...P,V1:v,s1:1}));
+  if(t.mode!=="eq"||$("target").value===""||!isFinite(want))return;
+  const at=v=>t.target(solution(type,{...P,V1:v,s1:1}),{...P,V1:v});
   const c=at(0),m=at(1)-c,v=(want-c)/m;
   P.s1=v<0?-1:1;P.V1=Math.round(Math.abs(v)*1000)/1000;
   inputs();reset();
@@ -541,8 +825,6 @@ $("type").onchange=newProblem;
 $("unit").onchange=()=>{inputs();reset();};
 $("lang").onclick=()=>{lang=lang==="ar"?"en":"ar";texts();paint();if($("solution").innerHTML)showSolution();store();};
 
-
-// Keep the student's chosen settings in this browser only.
 function store(){
   try{
     const keep={lang,url:$("url").value,model:$("model").value,prompt:$("prompt").value,remember:$("remember").checked};
@@ -557,7 +839,9 @@ try{
   $("remember").checked=!!s.remember;
 }catch(e){}
 $("settings").addEventListener("change",store);
+buildTypeSelect();
 newProblem();
+
 </script>
 </body>
 </html>
