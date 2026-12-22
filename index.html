@@ -118,6 +118,60 @@ footer a:hover{text-decoration:underline}
   .status-pill{display:none}
   .row{align-items:stretch}.row label{flex:1}.row select{width:100%}
 }
+
+/* Keep the live circuit and its controls together like a small lab bench. */
+.bench-layout{
+  display:grid;
+  grid-template-columns:minmax(0,1.65fr) minmax(260px,.85fr);
+  gap:14px;
+  align-items:stretch;
+  margin-top:14px;
+}
+.diagram-panel,.edit-card{
+  min-width:0;
+  border:1px solid var(--line-soft);
+  border-radius:14px;
+  background:linear-gradient(155deg,#1b1e25,#20242c);
+}
+.diagram-panel{padding:13px 15px;display:flex;flex-direction:column;justify-content:center}
+.panel-caption{
+  display:flex;align-items:center;gap:8px;
+  color:#8f9bad;font-size:.67rem;font-weight:750;letter-spacing:1px;
+}
+.caption-dot{width:7px;height:7px;border-radius:50%;background:var(--teal);box-shadow:0 0 8px rgba(25,185,155,.6)}
+.diagram-panel svg{margin:auto;max-height:340px}
+.edit-card{
+  padding:16px;
+  background:linear-gradient(160deg,#292e38,#22262e);
+  border-color:#414957;
+}
+.edit-heading{display:flex;align-items:center;gap:10px;margin-bottom:15px}
+.edit-heading h2{margin:0;font-size:1rem}
+.edit-heading .section-kicker{margin:0 0 2px;color:#8ca8d9}
+.edit-icon{
+  width:36px;height:36px;display:grid;place-items:center;flex:0 0 36px;
+  border-radius:11px;background:rgba(52,120,246,.15);border:1px solid rgba(82,139,255,.28);
+  color:#8db4ff;font-size:1rem;
+}
+.edit-card .row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin-top:9px}
+.edit-card .row label{min-width:0}
+.edit-card input{width:100%;min-width:0}
+.edit-card select{width:100%;min-width:0}
+.edit-card p.dim{margin:13px 0 8px}
+.target-controls{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:9px}
+.target-controls label{min-width:0}
+.target-controls input{width:100%}
+.target-controls button{min-height:39px}
+.edit-card .msg{font-size:.82rem}
+@media(max-width:850px){
+  .bench-layout{grid-template-columns:minmax(0,1fr)}
+  .diagram-panel svg{max-height:300px}
+}
+@media(max-width:430px){
+  .edit-card .row{grid-template-columns:minmax(0,1fr)}
+  .target-controls{grid-template-columns:minmax(0,1fr)}
+}
+
 </style>
 </head>
 <body>
@@ -136,7 +190,22 @@ footer a:hover{text-decoration:underline}
 <section class="card question-card">
   <div class="section-kicker">CURRENT EXERCISE</div>
   <div class="question-heading"><span class="exercise-icon">∑</span><p id="question"></p></div>
-  <svg id="svg" viewBox="0 0 720 300" role="img" aria-label="circuit"></svg>
+  <div class="bench-layout">
+    <div class="diagram-panel">
+      <div class="panel-caption"><span class="caption-dot"></span> CIRCUIT DIAGRAM</div>
+      <svg id="svg" viewBox="0 0 720 300" role="img" aria-label="circuit"></svg>
+    </div>
+    <section class="edit-card">
+      <div class="edit-heading">
+        <span class="edit-icon">⚙</span>
+        <div><div class="section-kicker">LAB SETTINGS</div><h2 data-t="editTitle"></h2></div>
+      </div>
+      <div class="row" id="params"></div>
+      <p class="dim" data-t="targetNote"></p>
+      <div class="target-controls"><label><span id="targetLabel"></span><input id="target" type="number" step="any"></label><button id="applyTarget" data-t="calc"></button></div>
+      <div class="msg" id="editMsg"></div>
+    </section>
+  </div>
 </section>
 <section class="card">
  <div class="chips" id="chips"></div>
@@ -155,12 +224,7 @@ footer a:hover{text-decoration:underline}
   <p class="dim" data-t="keyNote"></p>
  </details>
 </section>
-<section class="card edit-card"><div class="section-kicker">CUSTOMIZE THE EXERCISE</div><h2 data-t="editTitle"></h2><div class="row" id="params"></div>
- <p class="dim" data-t="targetNote"></p>
- <div class="row"><label><span id="targetLabel"></span><input id="target" type="number" step="any"></label><button id="applyTarget" data-t="calc"></button></div>
- <div class="msg" id="editMsg"></div>
-</section>
-<footer>Author: <a href="https://guns.lol/deadsec" target="_blank" rel="noopener">me</a></footer>
+<footer>Author: <a href="https://github.com/deadsec0chair" target="_blank" rel="noopener">deadsec0chair</a></footer>
 </main>
 <script>
 "use strict";
