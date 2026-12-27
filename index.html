@@ -71,7 +71,7 @@ button.main:hover{background:var(--acc-hover);border-color:var(--acc-hover)}
   background:#171a20;border:1px solid var(--line-soft);border-radius:10px;
   padding:12px;margin:7px 0;overflow-wrap:anywhere;
 }
-svg{width:100%;height:auto;direction:ltr;display:block;max-height:330px}
+#svg{width:100%;height:auto;direction:ltr;display:block;max-height:330px}
 .msg{margin-top:8px}.ok{color:var(--ok)}.bad{color:var(--bad)}.warn{color:var(--warn)}
 .dim{color:var(--dim);font-size:.84rem}
 .chips{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:13px}
@@ -172,6 +172,59 @@ footer a:hover{text-decoration:underline}
   .target-controls{grid-template-columns:minmax(0,1fr)}
 }
 
+/* Modern question-type picker (replaces a plain <select>) */
+.type-field{position:relative;min-width:250px}
+.type-picker{position:relative}
+.type-trigger{
+  display:flex;align-items:center;gap:10px;width:100%;min-width:250px;
+  background:linear-gradient(160deg,var(--surface-2),var(--surface-3));
+  border:1px solid var(--line);border-radius:12px;padding:7px 12px;
+  text-align:start;cursor:pointer;transition:border-color .18s,box-shadow .18s,transform .12s;
+}
+.type-trigger:hover{border-color:#5879b8}
+.type-trigger.open{border-color:var(--acc);box-shadow:0 0 0 3px rgba(52,120,246,.15)}
+.type-badge{
+  flex:0 0 32px;width:32px;height:32px;border-radius:10px;display:grid;place-items:center;
+  font-size:.62rem;font-weight:800;letter-spacing:.1px;color:#0d1117;direction:ltr;
+  background:linear-gradient(145deg,var(--acc),#6aa3ff);box-shadow:0 4px 10px rgba(52,120,246,.35);
+  transition:background .2s;white-space:nowrap;overflow:hidden;padding:0 2px;
+}
+.type-trigger-text{flex:1;min-width:0;font-weight:650;font-size:.88rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.type-chevron{flex:0 0 14px;width:14px;height:14px;color:var(--dim);transition:transform .2s}
+.type-trigger.open .type-chevron{transform:rotate(180deg);color:var(--acc)}
+.type-menu{
+  position:absolute;top:calc(100% + 8px);inset-inline-start:0;width:min(460px,92vw);z-index:40;
+  background:rgba(27,30,37,.98);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+  border:1px solid var(--line);border-radius:16px;box-shadow:0 22px 48px rgba(0,0,0,.45);padding:12px;
+  opacity:0;transform:translateY(-6px) scale(.98);pointer-events:none;transition:opacity .16s,transform .16s;
+  max-height:min(70vh,440px);display:flex;flex-direction:column;gap:10px;
+}
+.type-menu.open{opacity:1;transform:translateY(0) scale(1);pointer-events:auto}
+.type-search{display:flex;align-items:center;gap:8px;background:var(--surface-3);border:1px solid var(--line-soft);border-radius:10px;padding:7px 11px;color:var(--dim)}
+.type-search svg{flex:0 0 15px;width:15px;height:15px}
+.type-search input{all:unset;flex:1;color:var(--txt);font:inherit;min-width:0}
+.type-groups{overflow-y:auto;display:grid;gap:12px;padding-inline-end:4px;scrollbar-color:#485365 #171a20}
+.type-group-label{font-size:.67rem;font-weight:750;letter-spacing:.9px;color:var(--dim);text-transform:uppercase;margin:2px 2px 6px}
+.type-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.type-tile{
+  display:flex;align-items:center;gap:9px;padding:8px 9px;border-radius:11px;
+  border:1px solid var(--line-soft);background:var(--surface-3);cursor:pointer;text-align:start;
+  transition:border-color .15s,background .15s,transform .12s;
+}
+.type-tile:hover{border-color:#5879b8;background:#252d3d;transform:translateY(-1px)}
+.type-tile.active{border-color:var(--acc);background:rgba(52,120,246,.14);box-shadow:0 0 0 1px rgba(52,120,246,.25) inset}
+.type-tile .tbadge{
+  flex:0 0 28px;width:28px;height:28px;border-radius:8px;display:grid;place-items:center;
+  font-size:.56rem;font-weight:800;color:#0d1117;direction:ltr;
+  white-space:nowrap;overflow:hidden;padding:0 1px;
+}
+.type-tile .tname{font-size:.78rem;font-weight:600;line-height:1.2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.type-empty{color:var(--dim);font-size:.82rem;text-align:center;padding:10px 0;margin:0}
+@media(max-width:430px){
+  .type-menu{width:min(460px,94vw)}
+  .type-grid{grid-template-columns:1fr}
+}
+
 </style>
 </head>
 <body>
@@ -183,7 +236,25 @@ footer a:hover{text-decoration:underline}
   <div class="top-actions"><span class="status-pill"><i></i> Study mode</span><button id="lang"></button></div>
 </header>
 <section class="card setup-card"><div class="section-kicker">WORKSPACE / PRACTICE SETUP</div><div class="row">
- <label><span data-t="type"></span><select id="type"></select></label>
+ <label class="type-field">
+  <span data-t="type"></span>
+  <div class="type-picker" id="typePicker">
+   <button type="button" class="type-trigger" id="typeTrigger" aria-haspopup="listbox" aria-expanded="false">
+    <span class="type-badge" id="typeBadge"></span>
+    <span class="type-trigger-text" id="typeTriggerText"></span>
+    <svg class="type-chevron" width="14" height="14" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+   </button>
+   <div class="type-menu" id="typeMenu" role="listbox">
+    <div class="type-search">
+     <svg width="15" height="15" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M21 21l-4.3-4.3" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
+     <input type="text" id="typeSearch" data-t-ph="searchType" autocomplete="off">
+    </div>
+    <div class="type-groups" id="typeGroups"></div>
+    <p class="type-empty" id="typeEmpty" data-t="noMatch"></p>
+   </div>
+  </div>
+  <select id="type" style="display:none" tabindex="-1" aria-hidden="true"></select>
+ </label>
  <label><span data-t="units"></span><select id="unit"><option value="a">Ω ، A</option><option value="ma">kΩ ، mA</option></select></label>
  <button class="main" id="gen" data-t="gen"></button>
 </div></section>
@@ -402,12 +473,19 @@ TYPES.superposition.steps=(p,r)=>[
   ["spNet",`I3(net) = I3' + I3'' = ${fmt(r.I1)} + ${fmt(r.I2)} = ${fmt(r.Inet)}`]];
 TYPES.superposition.gen=()=>({V1:Vp(),Is:Ip(),R1:R(),R2:R(),R3:R()});
 
-/* Order of the <select>, grouped by topic. */
+/* Order of the type picker, grouped by topic. */
 const ORDER=[
   ["basics",["ohm","series","parallel","deltastar"]],
   ["analysis",["mesh2","mesh3","super","node"]],
   ["simplify",["superposition","thevenin","sourcetrans","maxpower"]]
 ];
+/* Small monogram badges + per-group accent color for the modern type picker. */
+const TYPE_BADGE={
+  ohm:"Ω",series:"ΣR",parallel:"R||R",deltastar:"Δ→Y",
+  mesh2:"M2",mesh3:"M3",super:"SM",node:"KCL",
+  superposition:"SP",thevenin:"Vth",sourcetrans:"V/I",maxpower:"Pm"
+};
+const GROUP_ACCENT={basics:"var(--acc)",analysis:"var(--teal)",simplify:"var(--warn)"};
 
 function solution(type,p){
   const t=TYPES[type];
@@ -485,6 +563,7 @@ mesh2:"Mesh — حلقتين",mesh3:"Mesh — ثلاث حلقات",super:"Superm
 ohm:"قانون أوم",series:"مقاومات على التوالي",parallel:"مقاومات على التوازي",deltastar:"تحويل Delta–Star",
 superposition:"Superposition",thevenin:"Thevenin",sourcetrans:"Source Transformation",maxpower:"Maximum Power Transfer",
 grp_basics:"الأساسيات",grp_analysis:"طرق التحليل",grp_simplify:"التبسيط والنظريات",
+searchType:"دوّر على نوع المسألة...",noMatch:"مفيش نوع بالاسم ده.",
 send:"إرسال",hintBtn:"تلميح",showBtn:"وريني الحل",explainBtn:"اشرحلي",settings:"إعدادات الـ AI",remember:"افتكر المفتاح على الجهاز ده",promptLabel:"برومبت المذاكرة (اختياري)",
 keyNote:"المفتاح بيتبعت للعنوان اللي كتبته بس. ماتكتبوش جوه الكود وانت بترفع على GitHub.",editTitle:"عدّل الأرقام",targetNote:"أو حدد قيمة المطلوب، والكود يحسب جهد المصدر V1.",calc:"احسب V1",
 target:"المطلوب",q:(m,a)=>`باستخدام ${m} Analysis، أوجد المطلوب: ${a}. كل تيارات/جهود الحلقات أو العقد بالترتيب المعتاد.`,
@@ -529,6 +608,7 @@ mesh2:"Mesh — two loops",mesh3:"Mesh — three loops",super:"Supermesh — cur
 ohm:"Ohm's Law",series:"Series resistors",parallel:"Parallel resistors",deltastar:"Delta–Star transform",
 superposition:"Superposition",thevenin:"Thevenin",sourcetrans:"Source Transformation",maxpower:"Maximum Power Transfer",
 grp_basics:"Basics",grp_analysis:"Analysis methods",grp_simplify:"Simplification & theorems",
+searchType:"Search question types...",noMatch:"No matching question type.",
 send:"Send",hintBtn:"Hint",showBtn:"Show solution",explainBtn:"Explain",settings:"AI settings",remember:"Remember the key on this device",promptLabel:"Study prompt (optional)",
 keyNote:"The key is sent only to the URL you enter. Never put it in the code you upload to GitHub.",editTitle:"Edit the numbers",targetNote:"Or set the required value and the code finds source V1.",calc:"Find V1",
 target:"Required",q:(m,a)=>`Using ${m} Analysis, find ${a}. All mesh/node variables follow the usual convention.`,
@@ -748,6 +828,66 @@ function buildTypeSelect(){
     sel.append(og);
   }
   sel.value=type;
+  buildTypeMenu();
+}
+/* ------------------------- modern type picker ------------------------- */
+function groupOf(k){for(const [g,keys] of ORDER)if(keys.includes(k))return g;return"basics";}
+function updateTypeTrigger(){
+  const g=groupOf(type);
+  $("typeBadge").textContent=TYPE_BADGE[type]||"?";
+  $("typeBadge").style.background=GROUP_ACCENT[g];
+  $("typeTriggerText").textContent=T(type);
+}
+function buildTypeMenu(){
+  const wrap=$("typeGroups");wrap.innerHTML="";
+  for(const [grp,keys] of ORDER){
+    const section=document.createElement("div");
+    const label=document.createElement("div");label.className="type-group-label";label.textContent=T("grp_"+grp);
+    const grid=document.createElement("div");grid.className="type-grid";
+    for(const k of keys){
+      const tile=document.createElement("button");
+      tile.type="button";tile.className="type-tile"+(k===type?" active":"");
+      tile.dataset.name=T(k).toLowerCase();
+      tile.innerHTML=`<span class="tbadge" style="background:${GROUP_ACCENT[grp]}">${TYPE_BADGE[k]||"?"}</span><span class="tname">${T(k)}</span>`;
+      tile.onclick=()=>selectType(k);
+      grid.append(tile);
+    }
+    section.append(label,grid);wrap.append(section);
+  }
+  updateTypeTrigger();
+  filterTypeMenu();
+}
+function selectType(k){
+  if(k===type){closeTypeMenu();return;}
+  $("type").value=k;
+  closeTypeMenu();
+  newProblem();
+  buildTypeMenu();
+}
+function filterTypeMenu(){
+  const q=($("typeSearch").value||"").trim().toLowerCase();
+  let any=false;
+  $("typeGroups").querySelectorAll(":scope > div").forEach(section=>{
+    let shown=0;
+    section.querySelectorAll(".type-tile").forEach(t=>{
+      const ok=!q||t.dataset.name.includes(q);
+      t.style.display=ok?"":"none";
+      if(ok)shown++;
+    });
+    section.style.display=shown?"":"none";
+    if(shown)any=true;
+  });
+  $("typeEmpty").style.display=any?"none":"";
+}
+function openTypeMenu(){
+  $("typeMenu").classList.add("open");$("typeTrigger").classList.add("open");
+  $("typeTrigger").setAttribute("aria-expanded","true");
+  $("typeSearch").value="";filterTypeMenu();
+  setTimeout(()=>$("typeSearch").focus(),10);
+}
+function closeTypeMenu(){
+  $("typeMenu").classList.remove("open");$("typeTrigger").classList.remove("open");
+  $("typeTrigger").setAttribute("aria-expanded","false");
 }
 function inputs(){
   const u=units(),t=TYPES[type];
@@ -757,6 +897,7 @@ function texts(){
   document.documentElement.lang=lang;document.documentElement.dir=lang==="ar"?"rtl":"ltr";
   $("lang").textContent=T("other");
   document.querySelectorAll("[data-t]").forEach(e=>e.textContent=T(e.dataset.t));
+  document.querySelectorAll("[data-t-ph]").forEach(e=>e.placeholder=T(e.dataset.tPh));
   const t=TYPES[type],methodName=T(type);
   buildTypeSelect();
   if(t.mode==="eq"){
@@ -823,6 +964,13 @@ $("applyTarget").onclick=()=>{
 $("gen").onclick=newProblem;
 $("type").onchange=newProblem;
 $("unit").onchange=()=>{inputs();reset();};
+$("typeTrigger").onclick=e=>{
+  e.stopPropagation();
+  if($("typeMenu").classList.contains("open"))closeTypeMenu();else openTypeMenu();
+};
+$("typeSearch").addEventListener("input",filterTypeMenu);
+document.addEventListener("click",e=>{if(!$("typePicker").contains(e.target))closeTypeMenu();});
+document.addEventListener("keydown",e=>{if(e.key==="Escape")closeTypeMenu();});
 $("lang").onclick=()=>{lang=lang==="ar"?"en":"ar";texts();paint();if($("solution").innerHTML)showSolution();store();};
 
 function store(){
